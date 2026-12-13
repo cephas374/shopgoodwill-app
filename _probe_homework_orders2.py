@@ -1,4 +1,4 @@
-"""Find SGW win/order-like rows in HOMEWORK before local SQLite cutoff."""
+"""Find SGW win/order-like rows in SQL Server archive before local SQLite cutoff."""
 from __future__ import annotations
 
 import json
@@ -30,10 +30,16 @@ conn.close()
 
 drivers = [d for d in pyodbc.drivers() if "SQL Server" in d]
 driver = drivers[-1]
-cs = (
-    f"DRIVER={{{driver}}};SERVER=localhost\\HOMEWORK;DATABASE=HOMEWORK;"
-    "Trusted_Connection=yes;TrustServerCertificate=yes;"
-)
+import sys as _sys
+_sys.path.insert(0, str(ROOT))
+from config import sqlserver_conn_str
+
+cs = sqlserver_conn_str(driver)
+if not cs:
+    raise SystemExit(
+        'Optional SQL Server archive not configured. Set SHOPGOODWILL_SQLSERVER_SERVER '
+        '(and SHOPGOODWILL_SQLSERVER_DATABASE) in .env, e.g. via python configure.py.'
+    )
 h = pyodbc.connect(cs, timeout=30)
 cur = h.cursor()
 
@@ -160,7 +166,7 @@ for tbl in ("SGW_Items", "SGW_Items_Archive"):
     for r in cur.fetchall():
         print(" ", r)
 
-# Cross-check local order item_ids present in HOMEWORK
+# Cross-check local order item_ids present in SQL Server archive
 if local_item_ids:
     sample = list(local_item_ids)[:50]
     # table valued - use IN list

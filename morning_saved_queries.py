@@ -22,7 +22,7 @@ Usage (from Shopgoodwill folder):
 Schedule (Task Scheduler, daily 7:00):
 
   schtasks /Create /TN "ShopGoodwill Morning Queries" /SC DAILY /ST 07:00 ^
-    /TR "C:\\Users\\pscha\\project\\Grok-Build-Home\\Shopgoodwill\\morning_saved_queries.bat"
+    /TR "\"<full path to this folder>\\morning_saved_queries.bat\""
 """
 from __future__ import annotations
 

@@ -6,17 +6,6 @@ import os
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent
-SCRIPTS_DIR = APP_DIR / "shopgoodwill-scripts-main"
-DATA_DIR = Path(os.environ.get("SHOPGOODWILL_DATA_DIR", APP_DIR / "data")).resolve()
-STATIC_DIR = APP_DIR / "static"
-LEGACY_CONFIG = SCRIPTS_DIR / "config.json"
-# Downloaded item photos (ngx-gallery full + thumbs)
-IMAGES_DIR = Path(
-    os.environ.get(
-        "SHOPGOODWILL_IMAGES_DIR",
-        r"F:\ShopGoodwill\SGW - Pictures",
-    )
-).resolve()
 
 _ENV_FILE = APP_DIR / ".env"
 try:
@@ -36,6 +25,23 @@ except ImportError:
             if _k and _k not in os.environ:
                 os.environ[_k] = _v
 
+SCRIPTS_DIR = APP_DIR / "shopgoodwill-scripts-main"
+def _resolve_dir(value: str, default: Path) -> Path:
+    """Resolve a configured folder; relative paths are relative to the app folder."""
+    if not value or not value.strip():
+        return default.resolve()
+    p = Path(value.strip()).expanduser()
+    return (p if p.is_absolute() else APP_DIR / p).resolve()
+
+
+DATA_DIR = _resolve_dir(os.environ.get("SHOPGOODWILL_DATA_DIR", ""), APP_DIR / "data")
+STATIC_DIR = APP_DIR / "static"
+LEGACY_CONFIG = SCRIPTS_DIR / "config.json"
+# Downloaded item photos (ngx-gallery full + thumbs)
+IMAGES_DIR = _resolve_dir(
+    os.environ.get("SHOPGOODWILL_IMAGES_DIR", ""), DATA_DIR / "images"
+)
+
 HOST = os.environ.get("SHOPGOODWILL_HOST", "0.0.0.0")
 PORT = int(os.environ.get("SHOPGOODWILL_PORT", "5056"))
 
@@ -51,7 +57,7 @@ DISPLAY_TZ = os.environ.get("SHOPGOODWILL_DISPLAY_TZ", "America/New_York")
 # SGW store times are Pacific (handled in shopgoodwill.py)
 SGW_TZ = "America/Los_Angeles"
 
-# Zip for shipping estimates (CalculateShipping) — user location Braselton area
+# ZIP code for shipping estimates (set during initial setup)
 SGW_SHIP_ZIP = os.environ.get("SHOPGOODWILL_ZIP", "").strip()
 
 # Pause between ShopGoodwill HTTP *request starts* (buyerapi + site + CDN).
@@ -89,6 +95,30 @@ NORTH_GEORGIA_SELLER_MARKERS = (
 )
 # ShopGoodwill sellerId for Goodwill of North Georgia (used in saved-search filters)
 NORTH_GEORGIA_SELLER_ID = 339
+
+# Optional legacy SQL Server archive (picture/order history fallback).
+# Disabled unless SHOPGOODWILL_SQLSERVER_SERVER is set in .env.
+SQLSERVER_SERVER = os.environ.get("SHOPGOODWILL_SQLSERVER_SERVER", "").strip()
+SQLSERVER_DATABASE = os.environ.get("SHOPGOODWILL_SQLSERVER_DATABASE", "").strip()
+
+
+def sqlserver_conn_str(driver: str) -> str | None:
+    """ODBC connection string for the optional SQL Server archive, or None if not configured."""
+    if not SQLSERVER_SERVER:
+        return None
+    db = f"DATABASE={SQLSERVER_DATABASE};" if SQLSERVER_DATABASE else ""
+    return (
+        f"DRIVER={{{driver}}};SERVER={SQLSERVER_SERVER};{db}"
+        "Trusted_Connection=yes;TrustServerCertificate=yes;"
+    )
+
+
+ENV_FILE = APP_DIR / ".env"
+
+
+def is_configured() -> bool:
+    """True once setup has written a .env file."""
+    return ENV_FILE.is_file()
 
 
 def ensure_data_dir() -> Path:

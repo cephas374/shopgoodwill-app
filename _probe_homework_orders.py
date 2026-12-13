@@ -1,4 +1,4 @@
-"""Probe HOMEWORK SQL Server for order history older than local SQLite."""
+"""Probe SQL Server archive SQL Server for order history older than local SQLite."""
 from __future__ import annotations
 
 import json
@@ -39,7 +39,7 @@ local_ids = {
 print("local id count", len(local_ids))
 conn.close()
 
-# --- HOMEWORK SQL Server ---
+# --- SQL Server archive SQL Server ---
 try:
     import pyodbc
 except ImportError:
@@ -54,18 +54,21 @@ except ImportError:
 drivers = [d for d in pyodbc.drivers() if "SQL Server" in d]
 print("ODBC drivers", drivers)
 driver = drivers[-1] if drivers else "ODBC Driver 17 for SQL Server"
-cs = (
-    f"DRIVER={{{driver}}};"
-    r"SERVER=localhost\HOMEWORK;"
-    "DATABASE=HOMEWORK;"
-    "Trusted_Connection=yes;"
-    "TrustServerCertificate=yes;"
-)
+import sys as _sys
+_sys.path.insert(0, str(ROOT))
+from config import sqlserver_conn_str
+
+cs = sqlserver_conn_str(driver)
+if not cs:
+    raise SystemExit(
+        'Optional SQL Server archive not configured. Set SHOPGOODWILL_SQLSERVER_SERVER '
+        '(and SHOPGOODWILL_SQLSERVER_DATABASE) in .env, e.g. via python configure.py.'
+    )
 print("Connecting", cs)
 h = pyodbc.connect(cs, timeout=15)
 cur = h.cursor()
 
-print("\n=== HOMEWORK TABLES ===")
+print("\n=== SQL Server archive TABLES ===")
 cur.execute(
     """
     SELECT TABLE_SCHEMA, TABLE_NAME

@@ -1,4 +1,4 @@
-"""One-shot: list HOMEWORK vs shopgoodwill.sqlite gaps."""
+"""One-shot: list SQL Server archive vs shopgoodwill.sqlite gaps."""
 from __future__ import annotations
 
 import csv
@@ -33,10 +33,16 @@ print()
 print("local unique order item_ids", len(local))
 
 drivers = [d for d in pyodbc.drivers() if "SQL Server" in d]
-cs = (
-    f"DRIVER={{{drivers[-1]}}};SERVER=localhost\\HOMEWORK;DATABASE=HOMEWORK;"
-    "Trusted_Connection=yes;TrustServerCertificate=yes;"
-)
+import sys as _sys
+_sys.path.insert(0, str(ROOT))
+from config import sqlserver_conn_str
+
+cs = sqlserver_conn_str(drivers[-1])
+if not cs:
+    raise SystemExit(
+        'Optional SQL Server archive not configured. Set SHOPGOODWILL_SQLSERVER_SERVER '
+        '(and SHOPGOODWILL_SQLSERVER_DATABASE) in .env, e.g. via python configure.py.'
+    )
 h = pyodbc.connect(cs, timeout=30)
 cur = h.cursor()
 cur.execute(
@@ -51,10 +57,10 @@ h.close()
 only_local = sorted(local - hw)
 only_hw = sorted(hw - local)
 both = local & hw
-print("HOMEWORK wins:", len(hw))
+print("SQL Server archive wins:", len(hw))
 print("In both:", len(both))
-print("Only HOMEWORK (not local):", len(only_hw))
-print("Only local (not HOMEWORK wins):", len(only_local))
+print("Only SQL Server archive (not local):", len(only_hw))
+print("Only local (not SQL Server archive wins):", len(only_local))
 
 if hw:
     placeholders = ",".join("?" * len(hw))
@@ -72,7 +78,7 @@ if hw:
 else:
     rows2 = []
 print()
-print("Sample of local order items NOT in HOMEWORK wins (newest 15):")
+print("Sample of local order items NOT in SQL Server archive wins (newest 15):")
 for r in rows2:
     print(
         f"  {r[0]}  order={r[4]}  {str(r[3] or '')[:19]}  "

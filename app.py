@@ -8,6 +8,7 @@ Listens on 0.0.0.0:5056 by default (see config.py / .env).
 """
 from __future__ import annotations
 
+import sys
 import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -1274,6 +1275,28 @@ def api_bidding_sync_favorites():
 
 
 def main():
+    from config import ENV_FILE, auth_configured
+
+    if not ENV_FILE.is_file():
+        print("Initial setup has not been run yet.")
+        if sys.stdin is not None and sys.stdin.isatty():
+            try:
+                answer = input("Run setup now? [Y/n]: ").strip().lower()
+            except EOFError:
+                answer = "n"
+            if answer in ("", "y", "yes"):
+                import configure
+
+                configure.main()
+                print(
+                    "\nSetup finished. Start the app again so it picks up the new settings:\n"
+                    "  python app.py"
+                )
+                return
+        print("Run:  python configure.py   (then start the app again)")
+        print("Continuing with defaults; account features need a ShopGoodwill login.\n")
+    elif not auth_configured():
+        print("No ShopGoodwill login configured. Run:  python configure.py\n")
     ensure_data_dir()
     ensure_schema()
     img_dir = ensure_images_dir()

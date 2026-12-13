@@ -10,9 +10,18 @@ from typing import Any
 
 from config import DATA_DIR, ensure_data_dir
 
-DB_PATH = Path(
-    os.environ.get("SHOPGOODWILL_DB", str(DATA_DIR / "shopgoodwill.sqlite"))
-).resolve()
+def _db_path() -> Path:
+    """SQLite file (the default database). Relative paths are relative to the app folder."""
+    from config import APP_DIR
+
+    raw = os.environ.get("SHOPGOODWILL_DB", "").strip()
+    if not raw:
+        return (DATA_DIR / "shopgoodwill.sqlite").resolve()
+    p = Path(raw).expanduser()
+    return (p if p.is_absolute() else APP_DIR / p).resolve()
+
+
+DB_PATH = _db_path()
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;

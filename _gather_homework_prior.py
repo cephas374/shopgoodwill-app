@@ -1,5 +1,5 @@
 """
-Gather SGW wins from HOMEWORK SQL Server that are prior to (older than)
+Gather SGW wins from SQL Server archive SQL Server that are prior to (older than)
 the earliest purchase order currently in local SQLite — plus any wins
 not already present as order line items.
 """
@@ -55,10 +55,16 @@ conn.close()
 
 drivers = [d for d in pyodbc.drivers() if "SQL Server" in d]
 driver = drivers[-1]
-cs = (
-    f"DRIVER={{{driver}}};SERVER=localhost\\HOMEWORK;DATABASE=HOMEWORK;"
-    "Trusted_Connection=yes;TrustServerCertificate=yes;"
-)
+import sys as _sys
+_sys.path.insert(0, str(ROOT))
+from config import sqlserver_conn_str
+
+cs = sqlserver_conn_str(driver)
+if not cs:
+    raise SystemExit(
+        'Optional SQL Server archive not configured. Set SHOPGOODWILL_SQLSERVER_SERVER '
+        '(and SHOPGOODWILL_SQLSERVER_DATABASE) in .env, e.g. via python configure.py.'
+    )
 h = pyodbc.connect(cs, timeout=60)
 cur = h.cursor()
 
@@ -128,7 +134,7 @@ for row in cur.fetchall():
     rows.append(d)
 
 h.close()
-print(f"\nHOMEWORK distinct won items (logged-in QuantityWon>0): {len(rows)}")
+print(f"\nSQL Server archive distinct won items (logged-in QuantityWon>0): {len(rows)}")
 
 
 def parse_dt(s):
@@ -203,9 +209,9 @@ export_rows.sort(key=lambda r: r.get("_event_dt") or "")
 
 payload = {
     "generated_at": datetime.utcnow().isoformat() + "Z",
-    "source": "HOMEWORK.SGW_BidHistorySummary (IsLoggedInBuyer=1, QuantityWon>0)",
+    "source": "SQL Server archive.SGW_BidHistorySummary (IsLoggedInBuyer=1, QuantityWon>0)",
     "note": (
-        "HOMEWORK has no ShopGoodwill order numbers — these are won auction items "
+        "SQL Server archive has no ShopGoodwill order numbers — these are won auction items "
         "from bid history. Local SQLite holds real purchase_orders via SGW Order/ViewOrder."
     ),
     "local": {
@@ -266,13 +272,13 @@ with prior_first_path.open("w", newline="", encoding="utf-8") as f:
     for r in prior_first:
         w.writerow(r)
 
-summary = f"""HOMEWORK → local SGW order gap report
+summary = f"""SQL Server archive → local SGW order gap report
 =====================================
 Local orders: {len(local_order_ids)}  (order_id {local_min_id} .. {local_max_id})
 Local order dates: {local_min_date} .. {local_max_date}
 Local unique item_ids in order_items: {len(local_item_ids)}
 
-HOMEWORK won items (bid history, logged-in + QuantityWon>0): {len(rows)}
+SQL Server archive won items (bid history, logged-in + QuantityWon>0): {len(rows)}
   Already present as order line items: {len(already_in_local)}
   Not in local: {len(not_in_local)}
   With date before LAST local order ({local_max_date}): {len(prior_to_last)}
@@ -290,7 +296,7 @@ History extension (not in local + before first local order):
   Bid total: ${sum_amt(prior_first):,.2f}
   File: {prior_first_path}
 
-NOTE: HOMEWORK does not store ShopGoodwill order numbers.
+NOTE: SQL Server archive does not store ShopGoodwill order numbers.
 These are auction wins from bid history, not Order/ViewOrder records.
 """
 summary_path.write_text(summary, encoding="utf-8")

@@ -1,6 +1,6 @@
 """
 Import historical ShopGoodwill orders from:
-  data/Old Data Prior to 2025-08.xlsx
+  <data dir>/legacy_orders.xlsx  (or pass the path as the first argument)
 
 Sheet 1 "Corrected" — corrected Handling (and fee columns)
 Sheet 2 "Original"  — full order rows (seller, qty, order date, etc.)
@@ -29,7 +29,15 @@ from db import (  # noqa: E402
 )
 from sgw_service import format_est, is_north_georgia_seller, parse_sgw_end_time  # noqa: E402
 
-XLSX = ROOT / "data" / "Old Data Prior to 2025-08.xlsx"
+from config import DATA_DIR  # noqa: E402
+
+# Legacy orders spreadsheet. Override with an argument or SHOPGOODWILL_LEGACY_XLSX.
+_default_xlsx = DATA_DIR / "legacy_orders.xlsx"
+XLSX = Path(
+    (sys.argv[1] if len(sys.argv) > 1 else "")
+    or __import__("os").environ.get("SHOPGOODWILL_LEGACY_XLSX", "")
+    or _default_xlsx
+).expanduser()
 SOURCE = "old_xlsx_prior_2025_08"
 
 
@@ -308,7 +316,11 @@ def persist(lines: list[dict]) -> dict:
 
 def main():
     if not XLSX.exists():
-        raise SystemExit(f"Missing file: {XLSX}")
+        raise SystemExit(
+            f"Missing file: {XLSX}\n"
+            "Pass the spreadsheet path as the first argument, e.g.\n"
+            "  python import_old_xlsx.py /path/to/legacy_orders.xlsx"
+        )
     lines = load_merged()
     # stats
     corr_n = sum(1 for x in lines if x.get("has_corrected_handling"))

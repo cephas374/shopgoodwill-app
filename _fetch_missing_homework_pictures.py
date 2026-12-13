@@ -1,5 +1,5 @@
 """
-Fetch the 38 (or listed) HOMEWORK archive items missing from IMAGES_DIR:
+Fetch the 38 (or listed) SQL Server archive archive items missing from IMAGES_DIR:
   1) copy from SGW_Pictures.NetworkFolder/NetworkFileName when present
   2) else download from PictureURL / ImageServer CDN
 
@@ -31,10 +31,16 @@ def connect_homework():
     if not drivers:
         raise RuntimeError("No SQL Server ODBC driver")
     driver = drivers[-1]
-    cs = (
-        f"DRIVER={{{driver}}};SERVER=localhost\\HOMEWORK;DATABASE=HOMEWORK;"
-        "Trusted_Connection=yes;TrustServerCertificate=yes;"
-    )
+    import sys as _sys
+    _sys.path.insert(0, str(ROOT))
+    from config import sqlserver_conn_str
+
+    cs = sqlserver_conn_str(driver)
+    if not cs:
+        raise SystemExit(
+            'Optional SQL Server archive not configured. Set SHOPGOODWILL_SQLSERVER_SERVER '
+            '(and SHOPGOODWILL_SQLSERVER_DATABASE) in .env, e.g. via python configure.py.'
+        )
     return pyodbc.connect(cs, timeout=60)
 
 
@@ -147,7 +153,7 @@ def main() -> int:
 
     for n, iid in enumerate(item_ids, 1):
         pics = pics_by_item.get(iid) or []
-        print(f"\n[{n}/{len(item_ids)}] Item #{iid}  HOMEWORK pics={len(pics)}", flush=True)
+        print(f"\n[{n}/{len(item_ids)}] Item #{iid}  SQL Server archive pics={len(pics)}", flush=True)
         before = local_file_count(iid)
         copied = 0
         downloaded = 0

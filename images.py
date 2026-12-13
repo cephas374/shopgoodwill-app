@@ -69,7 +69,7 @@ def local_url(item_id: int, filename: str) -> str:
 
 def download_one(item_id: int, url: str, kind: str, index: int) -> str | None:
     """
-    Download one image to IMAGES_DIR/<item_id>/ (default F:\\ShopGoodwill\\SGW - Pictures).
+    Download one image to IMAGES_DIR/<item_id>/ (default <data dir>/images).
     Returns local app URL path, or None on failure.
     """
     if not url or not str(url).startswith("http"):

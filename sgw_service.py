@@ -425,7 +425,7 @@ def fetch_item_gallery(
     """
     Load ngx-gallery image lists from item detail API.
     When download=True, save files under IMAGES_DIR/<item_id>/
-    (default F:\\ShopGoodwill\\SGW - Pictures) and rewrite URLs to /api/media/items/...
+    (default <data dir>/images) and rewrite URLs to /api/media/items/...
     """
     iid = int(item_id)
     with _image_cache_lock:
@@ -3014,7 +3014,7 @@ def _gallery_from_local_disk(item_id: int) -> dict:
 
 def _gallery_from_homework(item_id: int) -> dict:
     """
-    Optional fallback: HOMEWORK.SGW_Pictures (CDN paths + local network files).
+    Optional fallback: a legacy SQL Server archive (SGW_Pictures) (CDN paths + local network files).
     Used only when ShopGoodwill has no real image.
     """
     try:
@@ -3027,10 +3027,11 @@ def _gallery_from_homework(item_id: int) -> dict:
         if not drivers:
             return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
         driver = drivers[-1]
-        cs = (
-            f"DRIVER={{{driver}}};SERVER=localhost\\HOMEWORK;DATABASE=HOMEWORK;"
-            "Trusted_Connection=yes;TrustServerCertificate=yes;"
-        )
+        from config import sqlserver_conn_str
+
+        cs = sqlserver_conn_str(driver)
+        if not cs:
+            return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
         h = pyodbc.connect(cs, timeout=10)
         cur = h.cursor()
         cur.execute(

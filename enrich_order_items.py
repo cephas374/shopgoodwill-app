@@ -41,7 +41,7 @@ def main():
     ap.add_argument(
         "--no-homework",
         action="store_true",
-        help="Do not fall back to HOMEWORK.SGW_Pictures / local folders",
+        help="Do not fall back to SQL Server archive.SGW_Pictures / local folders",
     )
     args = ap.parse_args()
 

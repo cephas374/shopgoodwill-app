@@ -1,10 +1,10 @@
 """
-Check that pictures from HOMEWORK:
+Check that pictures from SQL Server archive:
 
   SELECT * FROM SGW_Items_Archive i
   INNER JOIN SGW_Pictures x ON x.ItemID = i.ItemID
 
-exist under the local ShopGoodwill picture store (IMAGES_DIR = F:\\ShopGoodwill\\SGW - Pictures)
+exist under the local ShopGoodwill picture store (IMAGES_DIR)
 and are known to shopgoodwill.sqlite.
 
 Usage:
@@ -37,10 +37,16 @@ def connect_homework():
     if not drivers:
         raise RuntimeError("No SQL Server ODBC driver")
     driver = drivers[-1]
-    cs = (
-        f"DRIVER={{{driver}}};SERVER=localhost\\HOMEWORK;DATABASE=HOMEWORK;"
-        "Trusted_Connection=yes;TrustServerCertificate=yes;"
-    )
+    import sys as _sys
+    _sys.path.insert(0, str(ROOT))
+    from config import sqlserver_conn_str
+
+    cs = sqlserver_conn_str(driver)
+    if not cs:
+        raise SystemExit(
+            'Optional SQL Server archive not configured. Set SHOPGOODWILL_SQLSERVER_SERVER '
+            '(and SHOPGOODWILL_SQLSERVER_DATABASE) in .env, e.g. via python configure.py.'
+        )
     return pyodbc.connect(cs, timeout=120)
 
 
@@ -114,7 +120,7 @@ def main() -> int:
     print("IMAGES_DIR:", IMAGES_DIR, "exists=", IMAGES_DIR.is_dir(), flush=True)
     print("SQLite:", DB_PATH, flush=True)
 
-    print("Connecting HOMEWORK…", flush=True)
+    print("Connecting SQL Server archive…", flush=True)
     h = connect_homework()
     cur = h.cursor()
 
@@ -131,8 +137,8 @@ def main() -> int:
     join_rows, distinct_items = int(row[0]), int(row[1])
     print(f"  join rows={join_rows:,}  distinct ItemIDs={distinct_items:,}", flush=True)
 
-    # Per-item picture counts from HOMEWORK (server-side, fast)
-    print("Loading per-item picture counts from HOMEWORK…", flush=True)
+    # Per-item picture counts from SQL Server archive (server-side, fast)
+    print("Loading per-item picture counts from SQL Server archive…", flush=True)
     cur.execute(
         """
         SELECT i.ItemID, COUNT(*) AS pic_count,
@@ -245,7 +251,7 @@ def main() -> int:
         if args.sample:
             miss_ids = miss_ids[: args.sample]
         print(
-            f"\nFetching HOMEWORK picture paths for {len(miss_ids):,} items missing local files…",
+            f"\nFetching SQL Server archive picture paths for {len(miss_ids):,} items missing local files…",
             flush=True,
         )
         # chunk IN lists
