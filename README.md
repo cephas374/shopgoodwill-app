@@ -1,6 +1,6 @@
 # ShopGoodwill UI
 
-Web UI (Flask + SPA) for browsing favorites and managing bids, styled like the AliExpress app.
+Web UI (Flask + SPA) for browsing favorites and managing bids, for your ShopGoodwill account.
 
 ## Bidding (EST) page
 
@@ -44,7 +44,7 @@ py -3.12 bid_sniper.py
 
 ## Port
 
-Default **5056** (AliExpress app uses 5055). Override with `SHOPGOODWILL_PORT` in `.env`.
+Default **5056**. Override with `SHOPGOODWILL_PORT` in `.env`.
 
 ## Notes
 

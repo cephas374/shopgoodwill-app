@@ -79,8 +79,6 @@ for row in cur.fetchall():
 
 # Columns for each interesting table
 for table in (
-    "ALIEXPRESS_Order",
-    "Buffer_ALIEXPRESS_Order",
     "SGW_Items",
     "SGW_Items_Archive",
     "SGW_BidHistoryComplete",

@@ -15,7 +15,7 @@ if %errorlevel% neq 0 (
 set RULE=Shopgoodwill Review App TCP 5056
 
 netsh advfirewall firewall delete rule name="%RULE%" >nul 2>&1
-netsh advfirewall firewall add rule name="%RULE%" dir=in action=allow protocol=TCP localport=5056 profile=any enable=yes description="Allow LAN access to AliExpress Flask app"
+netsh advfirewall firewall add rule name="%RULE%" dir=in action=allow protocol=TCP localport=5056 profile=any enable=yes description="Allow LAN access to ShopGoodwill Flask app"
 
 if %errorlevel% neq 0 (
   echo Failed to add firewall rule.
