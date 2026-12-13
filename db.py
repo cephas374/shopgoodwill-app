@@ -1,4 +1,332 @@
-[... earlier output omitted: 329 lines, 10958 characters dropped from the start ...]
+"""SQLite storage for ShopGoodwill items, purchase orders, and order line items."""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from config import DATA_DIR, ensure_data_dir
+
+DB_PATH = Path(
+    os.environ.get("SHOPGOODWILL_DB", str(DATA_DIR / "shopgoodwill.sqlite"))
+).resolve()
+
+SCHEMA = """
+PRAGMA journal_mode=WAL;
+PRAGMA foreign_keys=ON;
+
+CREATE TABLE IF NOT EXISTS items (
+    item_id INTEGER PRIMARY KEY,
+    title TEXT,
+    category_id INTEGER,
+    category_name TEXT,
+    seller_id INTEGER,
+    seller_name TEXT,
+    current_price REAL,
+    num_bids INTEGER,
+    start_time TEXT,
+    end_time TEXT,
+    end_time_utc TEXT,
+    end_time_est TEXT,
+    shipping_cost REAL,
+    handling_cost REAL,
+    shipping_rule TEXT,
+    total_est REAL,
+    max_bid REAL,
+    max_total REAL,
+    image_url TEXT,
+    thumbnails_json TEXT,
+    images_json TEXT,
+    image_count INTEGER DEFAULT 0,
+    note TEXT,
+    source TEXT,
+    is_favorite INTEGER DEFAULT 0,
+    url TEXT,
+    raw_json TEXT,
+    first_seen_at TEXT,
+    last_seen_at TEXT,
+    updated_at TEXT
+);
+
+-- Purchase order header (one ShopGoodwill order number)
+CREATE TABLE IF NOT EXISTS purchase_orders (
+    order_id INTEGER PRIMARY KEY,
+    status TEXT,
+    order_date TEXT,
+    order_date_est TEXT,
+    item_count INTEGER DEFAULT 0,
+    subtotal REAL,
+    shipping_total REAL,
+    handling_total REAL,
+    tax_total REAL,
+    total_paid REAL,
+    seller_names TEXT,
+    tracking_numbers TEXT,
+    source TEXT,
+    raw_json TEXT,
+    created_at TEXT,
+    updated_at TEXT
+);
+
+-- Line items inside a purchase order
+CREATE TABLE IF NOT EXISTS order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    item_id INTEGER,
+    title TEXT,
+    seller_id INTEGER,
+    seller_name TEXT,
+    quantity INTEGER DEFAULT 1,
+    price REAL,
+    shipping_cost REAL,
+    handling_cost REAL,
+    tax REAL,
+    line_total REAL,
+    tracking_number TEXT,
+    shipper_name TEXT,
+    shipped_date TEXT,
+    order_date TEXT,
+    order_date_est TEXT,
+    pickup_only INTEGER DEFAULT 0,
+    image_url TEXT,
+    url TEXT,
+    status TEXT,
+    raw_json TEXT,
+    created_at TEXT,
+    updated_at TEXT,
+    UNIQUE(order_id, item_id),
+    FOREIGN KEY(order_id) REFERENCES purchase_orders(order_id)
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+    category_id INTEGER PRIMARY KEY,
+    parent_id INTEGER,
+    name TEXT,
+    level_number INTEGER,
+    short_name TEXT,
+    open_item_count INTEGER DEFAULT 0,
+    updated_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_items_end ON items(end_time_utc);
+CREATE INDEX IF NOT EXISTS idx_items_seller ON items(seller_name);
+CREATE INDEX IF NOT EXISTS idx_items_cat ON items(category_id);
+CREATE INDEX IF NOT EXISTS idx_po_status ON purchase_orders(status);
+CREATE INDEX IF NOT EXISTS idx_po_date ON purchase_orders(order_date);
+CREATE INDEX IF NOT EXISTS idx_oi_order ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_oi_item ON order_items(item_id);
+"""
+
+
+def connect(db_path: Path | None = None) -> sqlite3.Connection:
+    ensure_data_dir()
+    path = Path(db_path or DB_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path), check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def ensure_schema(conn: sqlite3.Connection | None = None) -> sqlite3.Connection:
+    own = conn is None
+    if own:
+        conn = connect()
+    conn.executescript(SCHEMA)
+    # Soft-migrate columns
+    cols = {
+        r[1]
+        for r in conn.execute("PRAGMA table_info(items)").fetchall()
+    }
+    if "dont_care" not in cols:
+        conn.execute(
+            "ALTER TABLE items ADD COLUMN dont_care INTEGER DEFAULT 0"
+        )
+    oi_cols = {
+        r[1]
+        for r in conn.execute("PRAGMA table_info(order_items)").fetchall()
+    }
+    if "category" not in oi_cols:
+        conn.execute("ALTER TABLE order_items ADD COLUMN category TEXT")
+    if "sub_category" not in oi_cols:
+        conn.execute("ALTER TABLE order_items ADD COLUMN sub_category TEXT")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS order_image_phash (
+            item_id INTEGER NOT NULL,
+            path TEXT NOT NULL,
+            mtime REAL,
+            size INTEGER,
+            ahash TEXT,
+            dhash TEXT,
+            hist_blob BLOB,
+            orb_blob BLOB,
+            clip_blob BLOB,
+            updated_at TEXT,
+            PRIMARY KEY (item_id, path)
+        )
+        """
+    )
+    ph_cols = {
+        r[1]
+        for r in conn.execute("PRAGMA table_info(order_image_phash)").fetchall()
+    }
+    if "hist_blob" not in ph_cols:
+        conn.execute("ALTER TABLE order_image_phash ADD COLUMN hist_blob BLOB")
+    if "orb_blob" not in ph_cols:
+        conn.execute("ALTER TABLE order_image_phash ADD COLUMN orb_blob BLOB")
+    if "clip_blob" not in ph_cols:
+        conn.execute("ALTER TABLE order_image_phash ADD COLUMN clip_blob BLOB")
+    conn.commit()
+    if own:
+        return conn
+    return conn
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _j(val: Any) -> str:
+    try:
+        return json.dumps(val, ensure_ascii=False, default=str)
+    except Exception:
+        return "[]"
+
+
+def _positive_money_or_none(val: Any) -> float | None:
+    """Do not persist 0/empty as a bid — that would overwrite a real max bid."""
+    if val is None or val == "":
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    if f <= 0:
+        return None
+    return round(f, 2)
+
+
+def upsert_item(conn: sqlite3.Connection, row: dict) -> None:
+    """Upsert a normalized listing row into items."""
+    if not row.get("item_id"):
+        return
+    now = _now()
+    existing = conn.execute(
+        "SELECT first_seen_at FROM items WHERE item_id=?", (int(row["item_id"]),)
+    ).fetchone()
+    first = existing["first_seen_at"] if existing else now
+    conn.execute(
+        """
+        INSERT INTO items (
+            item_id, title, category_id, category_name, seller_id, seller_name,
+            current_price, num_bids, start_time, end_time, end_time_utc, end_time_est,
+            shipping_cost, handling_cost, shipping_rule, total_est,
+            max_bid, max_total, image_url, thumbnails_json, images_json, image_count,
+            note, source, is_favorite, url, raw_json, first_seen_at, last_seen_at, updated_at
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(item_id) DO UPDATE SET
+            title=excluded.title,
+            category_id=COALESCE(excluded.category_id, items.category_id),
+            category_name=COALESCE(excluded.category_name, items.category_name),
+            seller_id=COALESCE(excluded.seller_id, items.seller_id),
+            seller_name=COALESCE(excluded.seller_name, items.seller_name),
+            current_price=excluded.current_price,
+            num_bids=excluded.num_bids,
+            start_time=COALESCE(excluded.start_time, items.start_time),
+            end_time=COALESCE(excluded.end_time, items.end_time),
+            end_time_utc=COALESCE(excluded.end_time_utc, items.end_time_utc),
+            end_time_est=COALESCE(excluded.end_time_est, items.end_time_est),
+            shipping_cost=COALESCE(excluded.shipping_cost, items.shipping_cost),
+            handling_cost=COALESCE(excluded.handling_cost, items.handling_cost),
+            shipping_rule=COALESCE(excluded.shipping_rule, items.shipping_rule),
+            total_est=COALESCE(excluded.total_est, items.total_est),
+            max_bid=COALESCE(excluded.max_bid, items.max_bid),
+            max_total=COALESCE(excluded.max_total, items.max_total),
+            image_url=COALESCE(excluded.image_url, items.image_url),
+            thumbnails_json=COALESCE(excluded.thumbnails_json, items.thumbnails_json),
+            images_json=COALESCE(excluded.images_json, items.images_json),
+            image_count=COALESCE(
+                NULLIF(excluded.image_count, 0), items.image_count
+            ),
+            note=COALESCE(excluded.note, items.note),
+            source=excluded.source,
+            is_favorite=CASE
+              WHEN items.is_favorite=1 OR excluded.is_favorite=1 THEN 1 ELSE 0 END,
+            url=COALESCE(excluded.url, items.url),
+            raw_json=excluded.raw_json,
+            last_seen_at=excluded.last_seen_at,
+            updated_at=excluded.updated_at
+        """,
+        (
+            int(row["item_id"]),
+            row.get("title"),
+            row.get("category_id"),
+            row.get("category_name"),
+            row.get("seller_id"),
+            row.get("seller") or row.get("seller_name"),
+            row.get("current_price") or row.get("price") or row.get("won_price"),
+            row.get("num_bids"),
+            row.get("start_time") or (row.get("raw") or {}).get("startTime"),
+            row.get("end_time_raw") or row.get("end_time"),
+            row.get("end_time_utc"),
+            row.get("end_time_est"),
+            row.get("shipping_cost"),
+            row.get("handling_cost"),
+            row.get("shipping_rule"),
+            row.get("total_est") or row.get("line_total") or row.get("total_paid"),
+            _positive_money_or_none(row.get("max_bid")),
+            _positive_money_or_none(row.get("max_total")),
+            row.get("image_url") or None,
+            _j(row.get("thumbnails")) if row.get("thumbnails") else None,
+            _j(row.get("images")) if row.get("images") else None,
+            int(row.get("image_count") or 0) or None,
+            (str(row.get("note")).strip() if row.get("note") else None) or None,
+            row.get("source"),
+            1 if row.get("is_favorite") or row.get("source") == "favorite" else 0,
+            row.get("url"),
+            _j(row.get("raw") or {}),
+            first,
+            now,
+            now,
+        ),
+    )
+
+
+def upsert_items(rows: list[dict]) -> int:
+    conn = ensure_schema()
+    n = 0
+    for r in rows:
+        if r.get("item_id"):
+            upsert_item(conn, r)
+            n += 1
+    conn.commit()
+    conn.close()
+    return n
+
+
+def delete_catalog_items(item_ids: list[int]) -> int:
+    """Delete rows from items by id. Never deletes rows with a max bid/total."""
+    ids = sorted({int(i) for i in item_ids if i is not None})
+    if not ids:
+        return 0
+    conn = ensure_schema()
+    n = 0
+    # chunk for SQLite variable limit
+    for i in range(0, len(ids), 400):
+        chunk = ids[i : i + 400]
+        placeholders = ",".join("?" * len(chunk))
+        cur = conn.execute(
+            f"""
+            DELETE FROM items
+            WHERE item_id IN ({placeholders})
+              AND max_bid IS NULL
+              AND max_total IS NULL
+              AND IFNULL(note,'') NOT LIKE '%max_bid%'
+              AND IFNULL(note,'') NOT LIKE '%max_total%'
             """,
             chunk,
         )

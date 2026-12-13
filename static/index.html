@@ -1,4 +1,3371 @@
-[... earlier output omitted: 3368 lines, 150155 characters dropped from the start ...]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0f1419" />
+  <title>ShopGoodwill · Bidding</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --panel2: #243044;
+      --border: #2f3f56;
+      --text: #e7eef8;
+      --muted: #93a4b8;
+      --accent: #3b82f6;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --chip: #334155;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 14px;
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-r: env(safe-area-inset-right, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-l: env(safe-area-inset-left, 0px);
+      --touch: 44px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%; height: 100dvh; margin: 0; overflow: hidden;
+    }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:
+        radial-gradient(1000px 500px at 5% -10%, #1e3a5f 0%, transparent 50%),
+        radial-gradient(800px 400px at 100% 0%, #3b1d5c 0%, transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: flex; flex-direction: column;
+      padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+      -webkit-text-size-adjust: 100%;
+      touch-action: pan-x pan-y pinch-zoom;
+    }
+    header.appbar {
+      flex: 0 0 auto; z-index: 20;
+      background: rgba(15,20,25,.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    }
+    header h1 { font-size: 1.05rem; margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .badge {
+      font-size: .72rem; color: var(--muted); font-weight: 600;
+      border: 1px solid var(--border); padding: 3px 8px; border-radius: 999px;
+    }
+    .badge.ok { color: #bbf7d0; border-color: #166534; background: #052e1a; }
+    .badge.err { color: #fecaca; border-color: #991b1b; background: #450a0a; }
+    .clock {
+      font-variant-numeric: tabular-nums;
+      font-size: .9rem; color: #c7d2fe; font-weight: 600;
+    }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: .82rem; }
+    .stats b { color: var(--text); }
+    main {
+      flex: 1 1 auto; min-height: 0;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 12px; padding: 10px 12px 12px;
+    }
+    .panel {
+      background: linear-gradient(180deg, rgba(36,48,68,.95), rgba(26,35,50,.95));
+      border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: var(--shadow); min-width: 0;
+    }
+    .filters {
+      padding: 12px 14px; overflow: auto; height: 100%;
+    }
+    .filters h2 { margin: 0 0 8px; font-size: .95rem; }
+    label { display: block; font-size: .75rem; color: var(--muted); margin: 8px 0 4px; }
+    input, select, button, textarea { font: inherit; }
+    input[type="text"], input[type="number"], input[type="search"], select, textarea {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--border); background: var(--panel2); color: var(--text);
+      border-radius: 8px; padding: 8px 12px; cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: #2563eb; }
+    button.good { background: #15803d; border-color: #166534; }
+    button.warn { background: #b45309; border-color: #92400e; }
+    button.danger { background: #b91c1c; border-color: #7f1d1d; }
+    button:hover { filter: brightness(1.08); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .hint { font-size: .72rem; color: var(--muted); margin: 6px 0 0; line-height: 1.35; }
+    hr.sep { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+    .content-panel {
+      display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden;
+    }
+    .content-chrome {
+      flex: 0 0 auto; border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(36,48,68,.99), rgba(26,35,50,.98));
+    }
+    .tabs {
+      display: flex; gap: 4px; padding: 8px 10px 6px; flex-wrap: wrap;
+    }
+    .tabs button {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 7px 12px; font-size: .85rem;
+    }
+    .tabs button.active {
+      color: var(--text); border-color: var(--border); background: var(--panel2);
+    }
+    .toolbar {
+      display: flex; gap: 8px; align-items: center; justify-content: space-between;
+      padding: 8px 12px; flex-wrap: wrap;
+    }
+    .toolbar .left, .toolbar .right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .content-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: rgba(15,20,25,.55); border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .card.ending-soon { outline: 2px solid var(--warn); }
+    .card.ended { opacity: .55; }
+    .thumb {
+      aspect-ratio: 1.3 / 1; background: #0b1016 center/cover no-repeat;
+      border-bottom: 1px solid var(--border); min-height: 140px; position: relative;
+      cursor: zoom-in;
+    }
+    .thumb:hover { filter: brightness(1.06); }
+    .thumb .placeholder {
+      position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted);
+    }
+    .thumb .img-count {
+      position: absolute; right: 8px; bottom: 8px;
+      background: rgba(0,0,0,.7); color: #e7eef8; font-size: .72rem;
+      padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .list-thumb {
+      width: 56px; height: 56px; border-radius: 8px; object-fit: cover;
+      background: #0b1016; border: 1px solid var(--border); cursor: zoom-in;
+      vertical-align: middle;
+    }
+    /* Lightbox / full-size gallery (from ngx-gallery sources) + zoom */
+    .lightbox {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(0,0,0,.9); align-items: center; justify-content: center;
+      flex-direction: column; padding: 12px;
+      padding-bottom: max(12px, var(--safe-b));
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-toolbar {
+      flex: 0 0 auto; display: flex; gap: 8px; align-items: center; justify-content: center;
+      flex-wrap: wrap; width: 100%; margin-bottom: 6px; z-index: 3;
+    }
+    .lightbox-toolbar button {
+      min-height: 40px; min-width: 40px;
+      background: rgba(36,48,68,.95);
+    }
+    .lightbox-zoom-label {
+      color: #c7d2fe; font-size: .85rem; font-variant-numeric: tabular-nums;
+      min-width: 4.5em; text-align: center;
+    }
+    .lightbox-stage {
+      position: relative; flex: 1 1 auto; min-height: 0; width: 100%;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      cursor: grab;
+      border-radius: 10px;
+    }
+    .lightbox-stage.dragging { cursor: grabbing; }
+    .lightbox-stage .lb-frame {
+      transform-origin: center center;
+      will-change: transform;
+      max-width: min(96vw, 1200px);
+      max-height: min(68vh, 68dvh);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .lightbox-stage img {
+      max-width: min(96vw, 1200px);
+      max-height: min(68vh, 68dvh);
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.5);
+      background: #000;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+    .lightbox-stage.zoomed .lb-frame {
+      max-width: none;
+      max-height: none;
+    }
+    .lightbox-stage.zoomed img {
+      max-width: min(96vw, 1200px);
+      max-height: min(68vh, 68dvh);
+    }
+    .lightbox-nav {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      min-width: 48px; min-height: 48px; font-size: 1.4rem; font-weight: 700;
+      background: rgba(36,48,68,.9); border: 1px solid var(--border); z-index: 2;
+    }
+    .lightbox-nav.prev { left: 8px; }
+    .lightbox-nav.next { right: 8px; }
+    .lightbox-close {
+      position: absolute; top: max(8px, var(--safe-t)); right: max(8px, var(--safe-r));
+      min-width: 44px; min-height: 44px; z-index: 4;
+    }
+    .lightbox-meta {
+      color: #dbeafe; font-size: .85rem; margin: 8px 0 4px; text-align: center;
+      max-width: 90vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .lightbox-hint {
+      color: var(--muted); font-size: .72rem; text-align: center; margin: 0 0 4px;
+    }
+    .lightbox-thumbs {
+      display: flex; gap: 8px; overflow-x: auto; max-width: 96vw;
+      padding: 8px 4px 4px; -webkit-overflow-scrolling: touch;
+    }
+    .lightbox-thumbs button {
+      padding: 0; border: 2px solid transparent; border-radius: 8px;
+      background: transparent; flex: 0 0 auto; line-height: 0;
+    }
+    .lightbox-thumbs button.active { border-color: var(--accent); }
+    .lightbox-thumbs img {
+      width: 64px; height: 64px; object-fit: cover; border-radius: 6px;
+      display: block; background: #111;
+    }
+    /* Item detail page: info left · gallery right */
+    .item-detail-page {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      background:
+        radial-gradient(900px 400px at 0% 0%, #1e3a5f 0%, transparent 55%),
+        var(--bg);
+      color: var(--text);
+      flex-direction: column;
+      padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+    }
+    .item-detail-page.open { display: flex; }
+    .item-detail-topbar {
+      flex: 0 0 auto;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15,20,25,.92);
+    }
+    .item-detail-topbar h2 {
+      margin: 0; font-size: 1rem; font-weight: 600;
+      flex: 1 1 auto; min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .item-detail-layout {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
+      gap: 0;
+    }
+    .item-detail-info {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      padding: 0;
+      border-right: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(36,48,68,.95), rgba(26,35,50,.95));
+    }
+    .item-detail-head {
+      flex: 0 0 auto;
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .item-detail-lower {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .item-detail-pane {
+      flex: 1 1 50%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--border);
+    }
+    .item-detail-pane h3 {
+      flex: 0 0 auto;
+      margin: 0;
+      padding: 8px 16px 6px;
+      font-size: .82rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      font-weight: 700;
+      background: rgba(15,20,25,.35);
+    }
+    .item-detail-pane-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: 8px 16px 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .item-desc-block {
+      font-size: .88rem;
+      line-height: 1.45;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .item-desc-block p { margin: 0 0 .65em; }
+    .item-desc-block ul, .item-desc-block ol { margin: 0 0 .65em; padding-left: 1.2em; }
+    .item-desc-block img { max-width: 100%; height: auto; border-radius: 6px; }
+    .item-desc-block a { color: #93c5fd; }
+    .item-detail-kv {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .8rem;
+    }
+    .item-detail-kv th,
+    .item-detail-kv td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .item-detail-kv th {
+      width: 38%;
+      color: var(--muted);
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .item-detail-kv td {
+      color: var(--text);
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .oi-img-search-bar {
+      display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+      margin: 0 0 12px;
+    }
+    .oi-img-matches {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+      margin: 0 0 14px;
+    }
+    .oi-img-match {
+      background: rgba(15,20,25,.55); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden; cursor: pointer;
+    }
+    .oi-img-match img {
+      width: 100%; height: 120px; object-fit: cover; background: #0b1016; display: block;
+    }
+    .oi-img-match .body { padding: 8px 10px; font-size: .78rem; }
+    .oi-img-match .pct { color: #bbf7d0; font-weight: 700; }
+    .cam-modal {
+      display: none; position: fixed; inset: 0; z-index: 70;
+      background: rgba(0,0,0,.82); align-items: center; justify-content: center;
+      flex-direction: column; padding: 16px; gap: 10px;
+    }
+    .cam-modal.open { display: flex; }
+    .cam-modal video {
+      width: min(92vw, 720px); max-height: min(62vh, 520px);
+      background: #000; border-radius: 12px; border: 1px solid var(--border);
+    }
+    .item-detail-info .title {
+      max-height: none;
+      font-size: 1.05rem;
+      margin-bottom: 4px;
+    }
+    .item-detail-info .meta { font-size: .88rem; gap: 5px; }
+    .item-detail-info .countdown { font-size: 1.35rem; }
+    .item-detail-info .row-actions { margin-top: 12px; }
+    .item-detail-gallery {
+      position: relative;
+      min-height: 0;
+      background: #05080c;
+      overflow: hidden;
+    }
+    /* Dock lightbox into detail gallery pane */
+    .item-detail-gallery > .lightbox {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: #05080c;
+      padding: 8px 8px 10px;
+      border-radius: 0;
+    }
+    .item-detail-gallery > .lightbox .lightbox-close { display: none; }
+    .item-detail-gallery > .lightbox .lightbox-stage .lb-frame,
+    .item-detail-gallery > .lightbox .lightbox-stage img {
+      max-width: min(100%, 1100px);
+      max-height: min(62vh, 62dvh);
+    }
+    .item-detail-gallery > .lightbox .lightbox-stage.zoomed img {
+      max-width: min(100%, 1100px);
+      max-height: min(62vh, 62dvh);
+    }
+    @media (max-width: 800px) {
+      .item-detail-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(220px, 44vh) minmax(0, 1fr);
+      }
+      .item-detail-info {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        max-height: 44vh;
+      }
+      .item-detail-gallery > .lightbox .lightbox-stage .lb-frame,
+      .item-detail-gallery > .lightbox .lightbox-stage img {
+        max-height: min(42vh, 42dvh);
+      }
+    }
+    .card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .title { font-size: .92rem; font-weight: 600; line-height: 1.3; max-height: 2.6em; overflow: hidden; }
+    .meta { font-size: .8rem; color: var(--muted); display: grid; gap: 3px; }
+    .meta a { color: #93c5fd; text-decoration: none; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      font-size: .72rem; background: var(--chip); color: #dbeafe;
+      padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border);
+    }
+    .chip.warn { background: #422006; color: #fde68a; }
+    .chip.good { background: #052e1a; color: #bbf7d0; }
+    .chip.danger { background: #450a0a; color: #fecaca; }
+    .countdown {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.15rem; font-weight: 700; color: #fde68a;
+    }
+    .countdown.urgent { color: #fca5a5; animation: pulse 1s ease-in-out infinite; }
+    .countdown.ok { color: #bbf7d0; }
+    @keyframes pulse { 50% { opacity: .65; } }
+    .est-line { font-size: .85rem; color: #c7d2fe; font-weight: 600; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+    .row-actions input[type="number"] { width: 100px; min-width: 80px; }
+    table.data { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    table.data th, table.data td {
+      border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; vertical-align: top;
+    }
+    table.data th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+    table.data tr:hover td { background: rgba(59,130,246,.08); }
+    .toast {
+      position: fixed; right: max(12px, var(--safe-r)); bottom: max(12px, var(--safe-b));
+      z-index: 50; background: #052e1a; border: 1px solid #166534; color: #bbf7d0;
+      padding: 12px 16px; border-radius: 10px; display: none; max-width: min(400px, calc(100vw - 24px));
+      box-shadow: var(--shadow); white-space: pre-wrap;
+    }
+    .toast.err { background: #450a0a; border-color: #991b1b; color: #fecaca; }
+    .toast.warn { background: #422006; border-color: #ca8a04; color: #fde68a; }
+    .sniper-box {
+      background: rgba(0,0,0,.2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; font-size: .8rem; color: var(--muted);
+    }
+    .sniper-box b { color: var(--text); }
+    .filters-toggle { display: none; min-height: var(--touch); }
+    .filters-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 35; border: 0; }
+    .filters-backdrop.open { display: block; }
+    .filters-head { display: none; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .lbl-short { display: none; }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 230px minmax(0, 1fr); gap: 8px; padding: 8px; }
+    }
+    @media (max-width: 700px) {
+      :root { --touch: 34px; --radius: 10px; }
+      header.appbar { padding: 4px 8px; gap: 6px; }
+      header h1 { font-size: .88rem; gap: 6px; }
+      .badge { font-size: .62rem; padding: 1px 6px; }
+      .clock { font-size: .72rem; }
+      .filters-toggle { display: inline-flex; align-items: center; padding: 5px 10px; font-size: .78rem; min-height: 32px; }
+      .filters-head { display: flex; margin-bottom: 4px; }
+      .filters-head h2 { font-size: .85rem; }
+      main { grid-template-columns: 1fr; padding: 0; gap: 0; }
+      .filters {
+        position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 86vw);
+        z-index: 40; transform: translateX(-105%); transition: transform .2s ease;
+        border-radius: 0; height: 100%; max-height: 100dvh;
+        padding: max(8px, var(--safe-t)) 10px max(10px, var(--safe-b)) max(10px, var(--safe-l));
+      }
+      .filters.open { transform: translateX(0); }
+      .filters h2 { font-size: .82rem; margin: 0 0 4px; }
+      label { font-size: .68rem; margin: 5px 0 2px; }
+      .hint { font-size: .64rem; }
+      hr.sep { margin: 8px 0; }
+      .content-panel { border-radius: 0; }
+      .content-scroll { padding: 8px; }
+      .grid { grid-template-columns: 1fr; gap: 8px; }
+      .tabs {
+        flex-wrap: nowrap; overflow-x: auto; gap: 2px; padding: 4px 6px 3px;
+        -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      }
+      .tabs::-webkit-scrollbar { display: none; }
+      .tabs button {
+        white-space: nowrap; min-height: 30px; padding: 4px 8px; font-size: .72rem;
+      }
+      .lbl-full { display: none; }
+      .lbl-short { display: inline; }
+      .toolbar { padding: 4px 8px; gap: 4px; }
+      .toolbar .left, .toolbar .right { gap: 4px; }
+      .muted { font-size: .72rem; }
+      input, select, button { min-height: 32px; padding: 4px 8px; font-size: .8rem; }
+      input[type="text"], input[type="number"], input[type="search"], select { font-size: 16px; padding: 6px 8px; }
+      .stats-desktop { display: none; }
+      .thumb { min-height: 96px; aspect-ratio: 1.6 / 1; }
+      .card-body { padding: 7px 8px 8px; gap: 4px; }
+      .title { font-size: .8rem; max-height: 2.4em; }
+      .meta { font-size: .7rem; gap: 1px; }
+      .countdown { font-size: .95rem; }
+      .est-line { font-size: .72rem; }
+      .chip { font-size: .62rem; padding: 1px 6px; }
+      .row-actions { gap: 4px; }
+      .row-actions input[type="number"] { width: 76px; min-width: 64px; }
+      .list-thumb { width: 40px; height: 40px; }
+      table.data { min-width: 520px; font-size: .7rem; }
+      table.data th, table.data td { padding: 6px 5px; }
+      .empty { padding: 20px 10px; font-size: .82rem; }
+      .item-detail-topbar { padding: 6px 8px; gap: 6px; }
+      .item-detail-topbar h2 { font-size: .82rem; }
+      .item-detail-layout {
+        grid-template-rows: minmax(160px, 36vh) minmax(0, 1fr);
+      }
+      .item-detail-info { max-height: 36vh; }
+      .item-detail-head { padding: 8px 10px 6px; }
+      .item-detail-pane h3 { padding: 4px 10px 3px; font-size: .68rem; }
+      .item-detail-pane-body { padding: 6px 10px 10px; }
+      .oi-img-matches { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+      .oi-img-match img { height: 88px; }
+      .lightbox-toolbar button, .lightbox-nav { min-height: 32px; min-width: 32px; font-size: 1rem; }
+      .lightbox-thumbs img { width: 44px; height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="appbar">
+    <h1>
+      ShopGoodwill
+      <span class="badge" id="authBadge">auth…</span>
+    </h1>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="filters-toggle primary" id="filtersToggle">Menu</button>
+      <div class="clock" id="clockEt" title="Eastern Time">ET —</div>
+      <div class="stats stats-desktop" id="statsBar"></div>
+    </div>
+  </header>
+
+  <button type="button" class="filters-backdrop" id="filtersBackdrop" aria-label="Close menu"></button>
+
+  <main>
+    <aside class="panel filters" id="filtersPanel">
+      <div class="filters-head">
+        <h2>Filters</h2>
+        <button type="button" class="good" id="filtersClose">Done</button>
+      </div>
+      <h2 class="filters-title-desktop">Filters</h2>
+      <p class="hint" style="margin-top:0">All end times shown in <b>Eastern Time (ET)</b>. ShopGoodwill stores auctions in Pacific; we convert for you.</p>
+
+      <label>Favorites list</label>
+      <select id="favType">
+        <option value="open" selected>Open auctions</option>
+        <option value="close">Closed</option>
+        <option value="all">All</option>
+      </select>
+
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <input type="checkbox" id="onlyNorthGeorgia" />
+        Only Goodwill of North Georgia
+      </label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:6px">
+        <input type="checkbox" id="excludeNorthGeorgia" />
+        Not Goodwill of North Georgia
+      </label>
+      <p class="hint" style="margin-top:2px">Seller filters (only one at a time). Pickup-only is still hidden unless North Georgia.</p>
+
+      <label>Filter / search text</label>
+      <input type="search" id="q" placeholder="title, seller, item id…" />
+
+      <label>Category</label>
+      <select id="categorySelect"><option value="">All categories</option></select>
+      <label>Subcategory</label>
+      <select id="subcategorySelect"><option value="">Any / all in category</option></select>
+      <p class="hint" style="margin-top:2px">Only categories found on items in the current list. Browse/Search still use the full SGW list for searching.</p>
+
+      <div id="browseControls" style="display:none">
+        <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <div>
+            <label>Min $</label>
+            <input type="number" id="lowPrice" step="0.01" min="0" placeholder="0" />
+          </div>
+          <div>
+            <label>Max $</label>
+            <input type="number" id="highPrice" step="0.01" min="0" placeholder="999999" />
+          </div>
+        </div>
+      </div>
+
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <input type="checkbox" id="onlyWithMax" />
+        Only with max bid set
+      </label>
+      <label style="display:flex;gap:8px;align-items:center">
+        <input type="checkbox" id="onlyEndingSoon" />
+        Ending within 1 hour
+      </label>
+
+      <div class="btn-row">
+        <button class="primary" id="applyBtn">Apply / Refresh</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+
+      <hr class="sep" />
+      <h2>Sniper config</h2>
+      <div class="sniper-box" id="sniperBox">Loading…</div>
+      <p class="hint"><b>Max total</b> = auction bid + shipping + handling. North Georgia sellers always $0 shipping. Run <code>bid_sniper.py</code> to snipe.</p>
+
+      <hr class="sep" />
+      <h2>Quick schedule</h2>
+      <label>Item ID</label>
+      <input type="number" id="quickItemId" placeholder="e.g. 123456789" />
+      <label>Max total $ <span class="muted">(incl. ship + handling)</span></label>
+      <input type="number" id="quickMaxTotal" step="0.01" min="0.01" placeholder="40.00" />
+      <div class="btn-row">
+        <button class="good" id="quickScheduleBtn">Favorite + set max total</button>
+      </div>
+      <p class="muted" id="dbStats" style="margin-top:10px;font-size:.75rem">DB: —</p>
+    </aside>
+
+    <section class="panel content-panel">
+      <div class="content-chrome">
+        <div class="tabs">
+          <button class="active" data-view="bidding"><span class="lbl-full">Bidding (EST)</span><span class="lbl-short">Bid</span></button>
+          <button data-view="cached-open"><span class="lbl-full">Open items</span><span class="lbl-short">Open</span></button>
+          <button data-view="cached-closed"><span class="lbl-full">Closed items</span><span class="lbl-short">Closed</span></button>
+          <button data-view="dont-care"><span class="lbl-full">Don't care</span><span class="lbl-short">Skip</span></button>
+          <button data-view="browse"><span class="lbl-full">Browse categories</span><span class="lbl-short">Browse</span></button>
+          <button data-view="search"><span class="lbl-full">Search</span><span class="lbl-short">Search</span></button>
+          <button data-view="saved-queries"><span class="lbl-full">Saved queries</span><span class="lbl-short">Queries</span></button>
+          <button data-view="orders"><span class="lbl-full">Orders</span><span class="lbl-short">Orders</span></button>
+          <button data-view="order-items"><span class="lbl-full">Order items</span><span class="lbl-short">Bought</span></button>
+          <button data-view="order-reports"><span class="lbl-full">Order reports</span><span class="lbl-short">Reports</span></button>
+          <button data-view="closed"><span class="lbl-full">Closed favorites</span><span class="lbl-short">Favs</span></button>
+          <button data-view="settings"><span class="lbl-full">Settings</span><span class="lbl-short">Set</span></button>
+        </div>
+        <div class="toolbar">
+          <div class="left">
+            <span class="muted" id="resultInfo">—</span>
+          </div>
+          <div class="right">
+            <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:.8rem">
+              <input type="checkbox" id="autoRefresh" checked />
+              Auto-refresh 60s
+            </label>
+            <button id="refreshBtn" class="primary">Refresh now</button>
+            <button id="deleteTabItemsBtn" class="danger" type="button" style="display:none"
+              title="Delete listed item info + pictures (skips bidded items)">Delete items</button>
+            <span class="view-toggle" id="layoutToggle">
+              <button type="button" data-layout="cards" class="active">Cards</button>
+              <button type="button" data-layout="list">List</button>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="content-scroll" id="content"><div class="empty">Loading…</div></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="cam-modal" id="camModal" role="dialog" aria-modal="true" aria-label="Camera">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="btn-row" style="justify-content:center">
+      <button type="button" class="primary" id="camCaptureBtn">Take photo</button>
+      <button type="button" id="camCloseBtn">Cancel</button>
+    </div>
+    <p class="hint" style="color:#c7d2fe">Fill the frame with the real item (same side as the listing photo if you can). Esc cancels.</p>
+  </div>
+
+  <div class="item-detail-page" id="itemDetailPage" role="dialog" aria-modal="true" aria-label="Item detail">
+    <div class="item-detail-topbar">
+      <button type="button" class="primary" id="itemDetailBack" title="Back (Esc / Backspace)">← Back</button>
+      <h2 id="itemDetailTitle">Item</h2>
+      <span class="muted" style="font-size:.78rem">Esc or Backspace to return</span>
+    </div>
+    <div class="item-detail-layout">
+      <aside class="item-detail-info" id="itemDetailInfo"></aside>
+      <div class="item-detail-gallery" id="itemDetailGallery">
+        <div class="lightbox" id="lightbox" role="region" aria-label="Image gallery">
+          <button type="button" class="lightbox-close" id="lbClose" title="Close (Esc)">✕</button>
+          <div class="lightbox-toolbar">
+            <button type="button" id="lbZoomOut" title="Zoom out (−)">−</button>
+            <span class="lightbox-zoom-label" id="lbZoomLabel">100%</span>
+            <button type="button" id="lbZoomIn" title="Zoom in (+)">+</button>
+            <button type="button" id="lbZoomReset" title="Reset zoom">1:1</button>
+            <button type="button" id="lbZoomFit" title="Fit to screen">Fit</button>
+          </div>
+          <div class="lightbox-stage" id="lbStage">
+            <button type="button" class="lightbox-nav prev" id="lbPrev" title="Previous">◀</button>
+            <div class="lb-frame" id="lbFrame">
+              <img id="lbImage" alt="Item photo" />
+            </div>
+            <button type="button" class="lightbox-nav next" id="lbNext" title="Next">▶</button>
+          </div>
+          <div class="lightbox-meta" id="lbMeta"></div>
+          <p class="lightbox-hint">Scroll / pinch to zoom · drag to pan · double-click toggles zoom · ← → photos</p>
+          <div class="lightbox-thumbs" id="lbThumbs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AUTO_REFRESH_VIEWS = new Set([
+      'bidding', 'closed', 'cached-open', 'cached-closed', 'dont-care',
+    ]);
+
+    const state = {
+      view: localStorage.getItem('sgw_view') || 'bidding',
+      layout: localStorage.getItem('sgw_layout') || 'cards',
+      items: [],
+      categories: [],
+      filterCatTree: null, // category options derived from current items
+      selectedOrderId: null,
+      orderCatFilter: '',
+      orderSubCatFilter: '',
+      _oiCatSaved: {},
+      sniper: null,
+      importRunning: false,
+      importCancel: false,
+      searchJobId: null,
+      searchPollToken: 0,
+      biddingEnrichToken: 0,
+      endingSoonTimer: null,
+      endingSoonBusy: false,
+      clockTimer: null,
+      refreshTimer: null,
+      countdownTimer: null,
+      loadSeq: 0,
+      autoRefreshBusy: false,
+      detailOpen: false,
+      detailItemId: null,
+      lightbox: {
+        open: false,
+        itemId: null,
+        title: '',
+        images: [],
+        thumbs: [],
+        index: 0,
+        scale: 1,
+        tx: 0,
+        ty: 0,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        pinchStartDist: 0,
+        pinchStartScale: 1,
+      },
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    /** Bump load generation; after any await, only update UI if stillHere(). */
+    function beginViewLoad(expectedView) {
+      const seq = ++state.loadSeq;
+      const view = expectedView || state.view;
+      return {
+        seq,
+        view,
+        stillHere() {
+          return state.loadSeq === seq && state.view === view;
+        },
+      };
+    }
+
+    function syncTabActive() {
+      document.querySelectorAll('.tabs button[data-view]').forEach(b => {
+        b.classList.toggle('active', b.dataset.view === state.view);
+      });
+    }
+
+    function setView(view, { load = true } = {}) {
+      if (!view) return;
+      const changed = state.view !== view;
+      state.view = view;
+      try { localStorage.setItem('sgw_view', view); } catch (_) {}
+      syncTabActive();
+      // Invalidate any in-flight loaders for the previous tab
+      if (changed) state.loadSeq += 1;
+      setupAutoRefresh();
+      if (load) loadView();
+    }
+
+    function contentScrollEl() {
+      return document.querySelector('.content-scroll');
+    }
+
+    const toast = (msg, kind = 'ok') => {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.toggle('err', kind === 'err');
+      el.classList.toggle('warn', kind === 'warn');
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, kind === 'err' ? 6000 : 3200);
+    };
+    const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const money = (v) => {
+      if (v === null || v === undefined || v === '') return '—';
+      const n = Number(v);
+      if (Number.isNaN(n)) return '—';
+      return n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    };
+
+    async function api(path, opts) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+      });
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (!res.ok) {
+        throw new Error(data?.error || data?.message || res.statusText || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    async function apiForm(path, formData) {
+      const res = await fetch(path, { method: 'POST', body: formData });
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (!res.ok) {
+        throw new Error(data?.error || data?.message || res.statusText || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function formatCountdown(secs) {
+      if (secs === null || secs === undefined) return '—';
+      if (secs < 0) {
+        const a = Math.abs(secs);
+        if (a < 3600) return `Ended ${Math.floor(a/60)}m ago`;
+        if (a < 86400) return `Ended ${Math.floor(a/3600)}h ago`;
+        return `Ended ${Math.floor(a/86400)}d ago`;
+      }
+      const d = Math.floor(secs / 86400);
+      const h = Math.floor((secs % 86400) / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = secs % 60;
+      if (d > 0) return `${d}d ${h}h ${m}m`;
+      if (h > 0) return `${h}h ${m}m ${s}s`;
+      if (m > 0) return `${m}m ${s}s`;
+      return `${s}s`;
+    }
+
+    function tickClocks() {
+      // Client-side ET clock (approx; health also reports server ET)
+      try {
+        const fmt = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/New_York',
+          weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+          hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true,
+        });
+        $('clockEt').textContent = 'ET ' + fmt.format(new Date());
+      } catch {
+        $('clockEt').textContent = new Date().toLocaleString();
+      }
+      // Live countdown from end_time_utc; urgent within 30 minutes
+      document.querySelectorAll('[data-end-utc]').forEach(el => {
+        const iso = el.getAttribute('data-end-utc');
+        if (!iso) return;
+        const end = new Date(iso).getTime();
+        const secs = Math.floor((end - Date.now()) / 1000);
+        el.textContent = formatCountdown(secs);
+        el.classList.toggle('urgent', secs >= 0 && secs <= 30 * 60);
+        el.classList.toggle('ok', secs > 30 * 60);
+      });
+      // Keep state.seconds_remaining in sync for ending-soon logic
+      (state.items || []).forEach(it => {
+        if (!it.end_time_utc) return;
+        const end = new Date(it.end_time_utc).getTime();
+        if (!Number.isFinite(end)) return;
+        const secs = Math.floor((end - Date.now()) / 1000);
+        it.seconds_remaining = secs;
+        it.ending_soon = secs >= 0 && secs <= 30 * 60;
+        it.ended = secs < 0;
+      });
+    }
+
+    function isNorthGeorgiaSeller(it) {
+      const s = String(it.seller || it.seller_name || '').toLowerCase();
+      return s.includes('north georgia') || s.includes('goodwill of north georgia');
+    }
+
+    /** Category ids/names that match the Filters category/subcategory selects (null = all). */
+    function selectedFilterCategoryMatch() {
+      const subRaw = $('subcategorySelect')?.value || '';
+      const topRaw = $('categorySelect')?.value || '';
+      if (!topRaw && !subRaw) return null;
+      const tree = categoryTreeForSelects();
+      const top = tree.find(c => String(c.categoryId) === String(topRaw));
+      if (subRaw) {
+        const leaf = (top?.children || []).find(c => String(c.categoryId) === String(subRaw));
+        const ids = new Set();
+        const names = new Set();
+        const sid = Number(subRaw);
+        if (Number.isFinite(sid) && sid > 0) ids.add(sid);
+        if (leaf?.name) names.add(String(leaf.name).toLowerCase());
+        // raw name keys like n:foo
+        if (String(subRaw).startsWith('n:')) names.add(String(subRaw).slice(2).toLowerCase());
+        return { ids, names };
+      }
+      if (!topRaw) return null;
+      const ids = new Set();
+      const names = new Set();
+      const tid = Number(topRaw);
+      if (Number.isFinite(tid) && tid > 0) ids.add(tid);
+      if (top?.name) names.add(String(top.name).toLowerCase());
+      if (String(topRaw).startsWith('n:')) names.add(String(topRaw).slice(2).toLowerCase());
+      (top?.children || []).forEach(c => {
+        const id = Number(c.categoryId);
+        if (Number.isFinite(id) && id > 0) ids.add(id);
+        if (c.name) names.add(String(c.name).toLowerCase());
+        if (String(c.categoryId).startsWith('n:')) {
+          names.add(String(c.categoryId).slice(2).toLowerCase());
+        }
+      });
+      return { ids, names };
+    }
+
+    function itemMatchesCategoryFilter(it, match) {
+      if (!match) return true;
+      const cid = Number(it.category_id || it.categoryId || 0);
+      if (cid && match.ids.has(cid)) return true;
+      const name = String(it.category_name || it.category || '').trim().toLowerCase();
+      if (name && match.names.has(name)) return true;
+      return false;
+    }
+
+    function filteredItems() {
+      let items = state.items || [];
+      const q = ($('q')?.value || '').trim().toLowerCase();
+      if (q) {
+        items = items.filter(it => {
+          const blob = `${it.title} ${it.seller} ${it.item_id} ${it.note}`.toLowerCase();
+          return blob.includes(q);
+        });
+      }
+      if ($('onlyWithMax')?.checked) items = items.filter(it => it.max_bid != null || it.max_total != null);
+      if ($('onlyEndingSoon')?.checked) items = items.filter(it => it.ending_soon);
+      if ($('onlyNorthGeorgia')?.checked) {
+        items = items.filter(it => isNorthGeorgiaSeller(it));
+      }
+      if ($('excludeNorthGeorgia')?.checked) {
+        items = items.filter(it => !isNorthGeorgiaSeller(it));
+      }
+      const catMatch = selectedFilterCategoryMatch();
+      if (catMatch) {
+        items = items.filter(it => itemMatchesCategoryFilter(it, catMatch));
+      }
+      // Bidding (EST): favorites or max bid/total only — never browse/search leftovers
+      if (state.view === 'bidding') {
+        items = items.filter(it => {
+          if (it.is_favorite) return true;
+          const mb = Number(it.max_bid);
+          const mt = Number(it.max_total);
+          return (Number.isFinite(mb) && mb > 0) || (Number.isFinite(mt) && mt > 0);
+        });
+      }
+      return sortItemsSoonestFirst(items);
+    }
+
+    function sortItemsSoonestFirst(items) {
+      return (items || []).slice().sort((a, b) => {
+        const sa = Number(a.seconds_remaining);
+        const sb = Number(b.seconds_remaining);
+        const aMissing = !Number.isFinite(sa);
+        const bMissing = !Number.isFinite(sb);
+        const aEnded = a.ended || (!aMissing && sa < 0);
+        const bEnded = b.ended || (!bMissing && sb < 0);
+        if (aEnded !== bEnded) return aEnded ? 1 : -1;
+        if (aMissing && bMissing) return 0;
+        if (aMissing) return 1;
+        if (bMissing) return -1;
+        return sa - sb;
+      });
+    }
+
+    function itemThumbUrl(it) {
+      // Prefer ngx-gallery-thumbnails sources (thumbnailUrlString)
+      const thumbs = it.thumbnails || [];
+      if (thumbs.length) return thumbs[0];
+      return it.image_url || (it.images && it.images[0]) || '';
+    }
+
+    function feesHtml(it) {
+      const ship = it.shipping_cost;
+      const hand = it.handling_cost;
+      const rule = it.shipping_rule || '';
+      const freeNg = rule === 'north_georgia_free';
+      return `
+        <div>Ship <b class="js-ship" style="color:var(--text)">${money(ship)}</b>
+          ${freeNg ? '<span class="chip good">N.GA free</span>' : ''}
+          · Hand <b class="js-hand" style="color:var(--text)">${money(hand)}</b>
+          · Fees <b class="js-fees" style="color:var(--text)">${money(it.fees_total ?? ((ship||0)+(hand||0)))}</b>
+        </div>
+        <div>Price+fees <b class="js-total-est" style="color:#fde68a">${money(it.total_est)}</b>
+          ${it.max_total != null ? `· max total <b class="chip good">${money(it.max_total)}</b>` : ''}
+          ${it.max_bid != null ? `· bid cap ${money(it.max_bid)}` : ''}
+        </div>`;
+    }
+
+    function itemCard(it) {
+      const img = itemThumbUrl(it);
+      const nImg = it.image_count || (it.images || []).length || (it.thumbnails || []).length || (img ? 1 : 0);
+      const cdClass = it.ended ? '' : (it.ending_soon ? 'urgent' : 'ok');
+      const maxTotalVal = it.max_total != null ? it.max_total : '';
+      return `
+        <div class="card ${it.ending_soon ? 'ending-soon' : ''} ${it.ended ? 'ended' : ''}" data-id="${it.item_id}">
+          <div class="thumb open-gallery" role="button" tabindex="0"
+            title="Open item detail + photos"
+            data-id="${it.item_id}"
+            data-title="${escapeHtml(it.title || '')}"
+            style="${img ? `background-image:url('${escapeHtml(img)}')` : ''}">
+            ${img ? '' : '<div class="placeholder">no image</div>'}
+            ${nImg > 1 ? `<span class="img-count">${nImg} photos</span>` : ''}
+          </div>
+          <div class="card-body">
+            <div class="title" title="${escapeHtml(it.title)}">${escapeHtml(it.title)}</div>
+            <div class="meta">
+              <div>Item <a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener">${it.item_id}</a>
+                · ${escapeHtml(it.seller || '')}</div>
+              <div>Price <b class="js-price" style="color:var(--text)">${money(it.current_price)}</b>
+                <span class="js-bids">${it.num_bids != null ? `· ${escapeHtml(String(it.num_bids))} bids` : ''}</span>
+                ${it.category_name ? `· ${escapeHtml(it.category_name)}` : ''}
+              </div>
+              ${feesHtml(it)}
+            </div>
+            <div class="est-line js-end-est" title="Auction end in Eastern Time">Ends ET: ${escapeHtml(it.end_time_est || '—')}</div>
+            <div class="countdown ${cdClass}" data-end-utc="${escapeHtml(it.end_time_utc || '')}">
+              ${formatCountdown(it.seconds_remaining)}
+            </div>
+            <div class="chips">
+              ${it.max_total != null ? `<span class="chip good">max total ${money(it.max_total)}</span>` : ''}
+              ${it.max_bid != null ? `<span class="chip">bid ${money(it.max_bid)}</span>` : `<span class="chip">no max</span>`}
+              ${it.pickup_only ? `<span class="chip warn">pickup only</span>` : ''}
+              ${it.ending_soon && !it.ended ? `<span class="chip warn">ending soon</span>` : ''}
+              ${it.ended ? `<span class="chip danger">ended</span>` : ''}
+            </div>
+            <div class="row-actions">
+              <input type="number" step="0.01" min="0.01" class="max-total-input" data-id="${it.item_id}"
+                value="${maxTotalVal}" placeholder="Max total $" title="Includes shipping + handling" />
+              <button type="button" class="good set-max" data-id="${it.item_id}">Set max total</button>
+              <button type="button" class="primary place-bid" data-id="${it.item_id}" title="Place a real bid on ShopGoodwill">Place bid</button>
+              <button type="button" class="refresh-item" data-id="${it.item_id}" title="Re-fetch price, fees, and pictures">Refresh</button>
+              ${it.dont_care
+                ? `<button type="button" class="restore-care" data-id="${it.item_id}" title="Restore to Open/Closed items">Restore</button>`
+                : `<button type="button" class="warn dont-care-btn" data-id="${it.item_id}" title="Hide from Open/Closed items">Don't care</button>`}
+              ${(state.view === 'cached-closed' || state.view === 'dont-care') && it.max_bid == null && it.max_total == null
+                ? `<button type="button" class="danger delete-item" data-id="${it.item_id}" title="Delete item info and pictures">Delete</button>`
+                : ''}
+              <a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener"><button type="button">Open SGW</button></a>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function itemListRow(it) {
+      const img = itemThumbUrl(it);
+      const cdClass = it.ended ? '' : (it.ending_soon ? 'urgent' : 'ok');
+      const maxTotalVal = it.max_total != null ? it.max_total : '';
+      return `<tr data-id="${it.item_id}">
+        <td>
+          ${img
+            ? `<img class="list-thumb open-gallery" src="${escapeHtml(img)}" alt=""
+                data-id="${it.item_id}" data-title="${escapeHtml(it.title || '')}" title="Open item detail + photos" />`
+            : '—'}
+        </td>
+        <td><code>${it.item_id}</code></td>
+        <td>
+          <div style="font-weight:600">${escapeHtml(it.title)}</div>
+          <div class="muted">${escapeHtml(it.seller || '')}</div>
+        </td>
+        <td class="js-price">${money(it.current_price)}</td>
+        <td class="js-ship">${money(it.shipping_cost)}</td>
+        <td class="js-hand">${money(it.handling_cost)}</td>
+        <td><b class="js-total-est">${money(it.total_est)}</b></td>
+        <td>${it.max_total != null ? money(it.max_total) : '—'}<div class="muted">bid ${it.max_bid != null ? money(it.max_bid) : '—'}</div></td>
+        <td class="est-line js-end-est">${escapeHtml(it.end_time_est || '—')}</td>
+        <td><span class="countdown ${cdClass}" data-end-utc="${escapeHtml(it.end_time_utc || '')}">${formatCountdown(it.seconds_remaining)}</span></td>
+        <td>
+          <div class="row-actions">
+            <input type="number" step="0.01" class="max-total-input" data-id="${it.item_id}" value="${maxTotalVal}" placeholder="Max total $" style="width:100px" />
+            <button type="button" class="good set-max" data-id="${it.item_id}">Set</button>
+            <button type="button" class="primary place-bid" data-id="${it.item_id}" title="Place a real bid">Bid</button>
+            <button type="button" class="refresh-item" data-id="${it.item_id}" title="Refresh info/pics">↻</button>
+            ${it.dont_care
+              ? `<button type="button" class="restore-care" data-id="${it.item_id}">Restore</button>`
+              : `<button type="button" class="warn dont-care-btn" data-id="${it.item_id}">Ignore</button>`}
+            ${(state.view === 'cached-closed' || state.view === 'dont-care') && it.max_bid == null && it.max_total == null
+              ? `<button type="button" class="danger delete-item" data-id="${it.item_id}" title="Delete item info">Del</button>`
+              : ''}
+            <a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener"><button type="button">Open</button></a>
+          </div>
+        </td>
+      </tr>`;
+    }
+
+    function resetZoom(fit = true) {
+      const lb = state.lightbox;
+      lb.scale = fit ? 1 : 1;
+      lb.tx = 0;
+      lb.ty = 0;
+      applyZoomTransform();
+    }
+
+    function applyZoomTransform() {
+      const lb = state.lightbox;
+      const frame = $('lbFrame');
+      const stage = $('lbStage');
+      if (!frame) return;
+      frame.style.transform = `translate(${lb.tx}px, ${lb.ty}px) scale(${lb.scale})`;
+      if (stage) stage.classList.toggle('zoomed', lb.scale > 1.02);
+      if ($('lbZoomLabel')) $('lbZoomLabel').textContent = `${Math.round(lb.scale * 100)}%`;
+    }
+
+    function setZoom(scale, cx, cy) {
+      const lb = state.lightbox;
+      const prev = lb.scale;
+      const next = Math.min(6, Math.max(1, scale));
+      // Zoom toward cursor if provided
+      if (cx != null && cy != null && prev > 0) {
+        const stage = $('lbStage');
+        if (stage) {
+          const rect = stage.getBoundingClientRect();
+          const ox = cx - rect.left - rect.width / 2;
+          const oy = cy - rect.top - rect.height / 2;
+          const ratio = next / prev;
+          lb.tx = ox - (ox - lb.tx) * ratio;
+          lb.ty = oy - (oy - lb.ty) * ratio;
+        }
+      }
+      lb.scale = next;
+      if (lb.scale <= 1.02) {
+        lb.scale = 1;
+        lb.tx = 0;
+        lb.ty = 0;
+      }
+      applyZoomTransform();
+    }
+
+    function renderLightbox() {
+      const lb = state.lightbox;
+      const el = $('lightbox');
+      if (!lb.open) {
+        el.classList.remove('open');
+        return;
+      }
+      el.classList.add('open');
+      const imgs = lb.images.length ? lb.images : lb.thumbs;
+      const thumbs = lb.thumbs.length ? lb.thumbs : imgs;
+      if (!imgs.length) {
+        $('lbImage').removeAttribute('src');
+        $('lbMeta').textContent = 'No images';
+        $('lbThumbs').innerHTML = '';
+        return;
+      }
+      const i = Math.max(0, Math.min(lb.index, imgs.length - 1));
+      lb.index = i;
+      const imgEl = $('lbImage');
+      const nextSrc = imgs[i];
+      if (imgEl.src !== nextSrc && !imgEl.src.endsWith(nextSrc)) {
+        imgEl.src = nextSrc;
+        // reset zoom when switching photos
+        lb.scale = 1; lb.tx = 0; lb.ty = 0;
+      }
+      imgEl.alt = lb.title || `Photo ${i + 1}`;
+      const localNote = (imgs[i] || '').startsWith('/api/media/') ? ' · saved locally' : '';
+      $('lbMeta').textContent =
+        `${lb.title || ('#' + lb.itemId)} · ${i + 1} / ${imgs.length} (full size)${localNote}`;
+      $('lbThumbs').innerHTML = thumbs.map((t, idx) => `
+        <button type="button" class="${idx === i ? 'active' : ''}" data-idx="${idx}" title="Photo ${idx + 1}">
+          <img src="${escapeHtml(t)}" alt="" />
+        </button>`).join('');
+      $('lbThumbs').querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.lightbox.index = Number(btn.dataset.idx);
+          state.lightbox.scale = 1;
+          state.lightbox.tx = 0;
+          state.lightbox.ty = 0;
+          renderLightbox();
+        });
+      });
+      $('lbPrev').style.visibility = imgs.length > 1 ? 'visible' : 'hidden';
+      $('lbNext').style.visibility = imgs.length > 1 ? 'visible' : 'hidden';
+      applyZoomTransform();
+    }
+
+    function closeLightbox() {
+      state.lightbox.open = false;
+      state.lightbox.scale = 1;
+      state.lightbox.tx = 0;
+      state.lightbox.ty = 0;
+      renderLightbox();
+    }
+
+    function closeItemDetail() {
+      state.detailOpen = false;
+      state.detailItemId = null;
+      closeLightbox();
+      const page = $('itemDetailPage');
+      if (page) page.classList.remove('open');
+      document.body.classList.remove('item-detail-open');
+      // Restore list countdowns / chrome focus
+      tickClocks();
+    }
+
+    function sanitizeItemHtml(html) {
+      return String(html || '')
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<style[\s\S]*?<\/style>/gi, '')
+        .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/javascript:/gi, '');
+    }
+
+    function formatDetailValue(val) {
+      if (val == null || val === '') return '—';
+      if (typeof val === 'boolean') return val ? 'yes' : 'no';
+      if (typeof val === 'number') return Number.isFinite(val) ? String(val) : '—';
+      if (Array.isArray(val)) {
+        if (!val.length) return '—';
+        if (val.every(x => typeof x !== 'object' || x == null)) {
+          return val.map(String).join(', ');
+        }
+        try { return JSON.stringify(val, null, 2); } catch { return String(val); }
+      }
+      if (typeof val === 'object') {
+        try { return JSON.stringify(val, null, 2); } catch { return String(val); }
+      }
+      return String(val);
+    }
+
+    /** Flatten item into label/value rows for the "All details" table. */
+    function itemDetailRows(it) {
+      const skip = new Set([
+        'images', 'thumbnails', 'raw', 'description', 'image_url',
+      ]);
+      const preferred = [
+        ['item_id', 'Item ID'],
+        ['title', 'Title'],
+        ['seller', 'Seller'],
+        ['seller_id', 'Seller ID'],
+        ['category_name', 'Category'],
+        ['category_id', 'Category ID'],
+        ['current_price', 'Current price'],
+        ['num_bids', 'Bids'],
+        ['shipping_cost', 'Shipping'],
+        ['handling_cost', 'Handling'],
+        ['fees_total', 'Fees total'],
+        ['total_est', 'Price + fees'],
+        ['max_total', 'Max total'],
+        ['max_bid', 'Max bid'],
+        ['shipping_rule', 'Shipping rule'],
+        ['pickup_only', 'Pickup only'],
+        ['end_time_est', 'Ends (ET)'],
+        ['end_time_utc', 'Ends (UTC)'],
+        ['end_time_raw', 'Ends (raw)'],
+        ['seconds_remaining', 'Seconds left'],
+        ['image_count', 'Photo count'],
+        ['note', 'Note'],
+        ['url', 'URL'],
+        ['source', 'Source'],
+        ['is_favorite', 'Favorite'],
+        ['dont_care', "Don't care"],
+        ['watchlist_id', 'Watchlist ID'],
+      ];
+      const rows = [];
+      const seen = new Set();
+      for (const [key, label] of preferred) {
+        if (!(key in it) || it[key] == null || it[key] === '') continue;
+        seen.add(key);
+        let display = it[key];
+        if (['current_price', 'shipping_cost', 'handling_cost', 'fees_total', 'total_est', 'max_total', 'max_bid'].includes(key)
+            && typeof display === 'number') {
+          display = money(display);
+        }
+        rows.push([label, formatDetailValue(display)]);
+      }
+      // Remaining simple fields from item (not huge blobs)
+      Object.keys(it || {}).sort().forEach(key => {
+        if (seen.has(key) || skip.has(key)) return;
+        if (key.startsWith('_')) return;
+        const v = it[key];
+        if (v == null || v === '') return;
+        if (typeof v === 'object' && !Array.isArray(v)) return; // skip nested unless raw handled below
+        if (Array.isArray(v) && v.length && typeof v[0] === 'object') return;
+        const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        rows.push([label, formatDetailValue(v)]);
+      });
+      // Useful raw SGW fields when present
+      const raw = it.raw && typeof it.raw === 'object' ? it.raw : null;
+      if (raw) {
+        const rawKeys = [
+          ['quantity', 'Quantity'],
+          ['maxQuantity', 'Max quantity'],
+          ['startingPrice', 'Starting price'],
+          ['buyNowPrice', 'Buy now price'],
+          ['bidIncrement', 'Bid increment'],
+          ['remainingTime', 'Remaining time (SGW)'],
+          ['pickupCity', 'Pickup city'],
+          ['pickupState', 'Pickup state'],
+          ['pickupZip', 'Pickup ZIP'],
+          ['pickupHours', 'Pickup hours'],
+          ['pickupPolicy', 'Pickup policy'],
+          ['shippingPolicy', 'Shipping policy'],
+          ['sellerCompanyName', 'Seller company'],
+          ['sellerShipperName', 'Shipper'],
+          ['keyWords', 'Keywords'],
+          ['categoryParentList', 'Category path'],
+        ];
+        for (const [key, label] of rawKeys) {
+          if (raw[key] == null || raw[key] === '') continue;
+          rows.push([label, formatDetailValue(raw[key])]);
+        }
+      }
+      return rows;
+    }
+
+    function renderItemDetailInfo(it) {
+      const host = $('itemDetailInfo');
+      if (!host) return;
+      if (!it) {
+        host.innerHTML = `<div class="empty">Item not found in current list.</div>`;
+        return;
+      }
+      const cdClass = it.ended ? '' : (it.ending_soon ? 'urgent' : 'ok');
+      const maxTotalVal = it.max_total != null ? it.max_total : '';
+      const descHtml = sanitizeItemHtml(it.description || '');
+      const hasDesc = !!(descHtml && descHtml.replace(/<[^>]+>/g, '').trim());
+      const detailRows = itemDetailRows(it);
+      const kvHtml = detailRows.length
+        ? `<table class="item-detail-kv"><tbody>${detailRows.map(([k, v]) => `
+            <tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join('')}
+          </tbody></table>`
+        : `<p class="muted">No extra fields yet.</p>`;
+
+      host.innerHTML = `
+        <div class="item-detail-head">
+          <div class="title" title="${escapeHtml(it.title || '')}">${escapeHtml(it.title || '(untitled)')}</div>
+          <div class="meta" style="margin-top:8px">
+            <div>Item <a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener"><code>${it.item_id}</code></a>
+              · ${escapeHtml(it.seller || '')}</div>
+            <div>Price <b style="color:var(--text)">${money(it.current_price)}</b>
+              ${it.num_bids != null ? `· ${escapeHtml(String(it.num_bids))} bids` : ''}
+            </div>
+            ${it.category_name ? `<div>Category · ${escapeHtml(it.category_name)}</div>` : ''}
+            ${feesHtml(it)}
+          </div>
+          <div class="est-line" style="margin-top:12px" title="Auction end in Eastern Time">
+            Ends ET: ${escapeHtml(it.end_time_est || '—')}
+          </div>
+          <div class="countdown ${cdClass}" data-end-utc="${escapeHtml(it.end_time_utc || '')}">
+            ${formatCountdown(it.seconds_remaining)}
+          </div>
+          <div class="chips" style="margin-top:10px">
+            ${it.max_total != null ? `<span class="chip good">max total ${money(it.max_total)}</span>` : ''}
+            ${it.max_bid != null ? `<span class="chip">bid ${money(it.max_bid)}</span>` : `<span class="chip">no max</span>`}
+            ${it.pickup_only ? `<span class="chip warn">pickup only</span>` : ''}
+            ${it.ending_soon && !it.ended ? `<span class="chip warn">ending soon</span>` : ''}
+            ${it.ended ? `<span class="chip danger">ended</span>` : ''}
+            ${it.is_favorite ? `<span class="chip good">favorite</span>` : ''}
+            ${it.dont_care ? `<span class="chip warn">don't care</span>` : ''}
+          </div>
+          ${it.note ? `<p class="hint" style="margin-top:10px">${escapeHtml(it.note)}</p>` : ''}
+          <div class="row-actions">
+            <input type="number" step="0.01" min="0.01" class="max-total-input" data-id="${it.item_id}"
+              value="${maxTotalVal}" placeholder="Max total $" title="Includes shipping + handling" />
+            <button type="button" class="good set-max" data-id="${it.item_id}">Set max total</button>
+            <button type="button" class="primary place-bid" data-id="${it.item_id}" title="Place a real bid on ShopGoodwill">Place bid</button>
+            <button type="button" class="refresh-item" data-id="${it.item_id}" title="Re-fetch price, fees, and pictures">Refresh</button>
+            ${it.dont_care
+              ? `<button type="button" class="restore-care" data-id="${it.item_id}" title="Restore to Open/Closed items">Restore</button>`
+              : `<button type="button" class="warn dont-care-btn" data-id="${it.item_id}" title="Hide from Open/Closed items">Don't care</button>`}
+            ${(state.view === 'cached-closed' || state.view === 'dont-care') && it.max_bid == null && it.max_total == null
+              ? `<button type="button" class="danger delete-item" data-id="${it.item_id}" title="Delete item info and pictures">Delete</button>`
+              : ''}
+            <a href="${escapeHtml(it.url || '#')}" target="_blank" rel="noopener"><button type="button">Open SGW</button></a>
+          </div>
+          <p class="hint" style="margin-top:14px;margin-bottom:0">← Back, Esc, or Backspace returns to the previous list.</p>
+        </div>
+        <div class="item-detail-lower">
+          <div class="item-detail-pane">
+            <h3>Description</h3>
+            <div class="item-detail-pane-body">
+              <div class="item-desc-block">
+                ${hasDesc
+                  ? descHtml
+                  : `<span class="muted">${it._detailLoading ? 'Loading description…' : 'No description available.'}</span>`}
+              </div>
+            </div>
+          </div>
+          <div class="item-detail-pane">
+            <h3>All item details</h3>
+            <div class="item-detail-pane-body">
+              ${kvHtml}
+            </div>
+          </div>
+        </div>
+      `;
+      wireItemActions(host);
+    }
+
+    function refreshDetailIfOpen() {
+      if (isTypingMaxTotal()) return;
+      if (!state.detailOpen || !state.detailItemId) return;
+      const it = (state.items || []).find(x => Number(x.item_id) === Number(state.detailItemId));
+      if (it) {
+        if ($('itemDetailTitle')) {
+          $('itemDetailTitle').textContent = it.title || `Item #${it.item_id}`;
+        }
+        renderItemDetailInfo(it);
+        // Keep countdown on detail page ticking with list items
+        const cd = $('itemDetailInfo')?.querySelector('.countdown[data-end-utc]');
+        if (cd && it.end_time_utc) {
+          const secs = Math.floor((new Date(it.end_time_utc).getTime() - Date.now()) / 1000);
+          cd.textContent = formatCountdown(secs);
+          cd.className = 'countdown ' + (secs < 0 ? '' : (secs <= 1800 ? 'urgent' : 'ok'));
+        }
+      }
+    }
+
+    function lightboxStep(delta) {
+      const imgs = state.lightbox.images.length ? state.lightbox.images : state.lightbox.thumbs;
+      if (!imgs.length) return;
+      const n = imgs.length;
+      state.lightbox.index = (state.lightbox.index + delta + n) % n;
+      state.lightbox.scale = 1;
+      state.lightbox.tx = 0;
+      state.lightbox.ty = 0;
+      renderLightbox();
+    }
+
+    async function openItemDetail(itemId, titleHint) {
+      const id = Number(itemId);
+      if (!id) return;
+      // Prefer already-loaded listing row
+      let known = (state.items || []).find(x => Number(x.item_id) === id);
+      let images = (known && known.images) || [];
+      let thumbs = (known && known.thumbnails) || [];
+      const title = titleHint || known?.title || `#${id}`;
+
+      state.detailOpen = true;
+      state.detailItemId = id;
+      document.body.classList.add('item-detail-open');
+      const page = $('itemDetailPage');
+      if (page) page.classList.add('open');
+      if ($('itemDetailTitle')) $('itemDetailTitle').textContent = title;
+
+      // Immediate UI from list data; mark loading until full detail returns
+      const seed = known
+        ? { ...known, _detailLoading: !known.description }
+        : {
+            item_id: id,
+            title,
+            url: `https://shopgoodwill.com/item/${id}`,
+            _detailLoading: true,
+          };
+      renderItemDetailInfo(seed);
+
+      state.lightbox = {
+        open: true, itemId: id, title, images, thumbs, index: 0,
+        scale: 1, tx: 0, ty: 0, dragging: false, lastX: 0, lastY: 0,
+        pinchStartDist: 0, pinchStartScale: 1,
+      };
+      if (!images.length && known?.image_url) {
+        state.lightbox.images = [known.image_url];
+        state.lightbox.thumbs = thumbs.length ? thumbs : [known.image_url];
+      }
+      renderLightbox();
+
+      // Parallel: full item detail (description + all fields) + gallery
+      const detailP = api(`/api/items/${id}`).catch(e => ({ ok: false, error: e.message }));
+      const galP = api(`/api/items/${id}/images?download=1`).catch(e => ({ ok: false, error: e.message }));
+
+      try {
+        const full = await detailP;
+        if (!state.detailOpen || state.detailItemId !== id) return;
+        if (full.item) {
+          const idx = (state.items || []).findIndex(x => Number(x.item_id) === id);
+          const merged = {
+            ...(idx >= 0 ? state.items[idx] : known || {}),
+            ...full.item,
+            // Prefer richer description / raw from detail
+            description: full.item.description || (idx >= 0 ? state.items[idx]?.description : '') || '',
+            raw: full.item.raw || full.item,
+            max_bid: (idx >= 0 ? state.items[idx]?.max_bid : known?.max_bid) ?? full.item.max_bid,
+            max_total: (idx >= 0 ? state.items[idx]?.max_total : known?.max_total) ?? full.item.max_total,
+            dont_care: (idx >= 0 ? state.items[idx]?.dont_care : known?.dont_care) ?? full.item.dont_care,
+            _detailLoading: false,
+          };
+          // Keep local gallery if already better
+          if (idx >= 0 && state.items[idx].images?.length && !merged.images?.length) {
+            merged.images = state.items[idx].images;
+            merged.thumbnails = state.items[idx].thumbnails;
+            merged.image_url = state.items[idx].image_url;
+            merged.image_count = state.items[idx].image_count;
+          }
+          if (idx >= 0) state.items[idx] = merged;
+          known = merged;
+          if ($('itemDetailTitle')) {
+            $('itemDetailTitle').textContent = merged.title || title;
+          }
+          renderItemDetailInfo(merged);
+        } else {
+          const fallback = known || seed;
+          fallback._detailLoading = false;
+          renderItemDetailInfo(fallback);
+        }
+      } catch (e) {
+        if (state.detailOpen && state.detailItemId === id) {
+          const fallback = known || seed;
+          fallback._detailLoading = false;
+          renderItemDetailInfo(fallback);
+        }
+      }
+
+      try {
+        const gal = await galP;
+        if (!state.detailOpen || state.detailItemId !== id) return;
+        if (gal.images?.length || gal.thumbnails?.length) {
+          state.lightbox.images = gal.images?.length ? gal.images : (gal.thumbnails || []);
+          state.lightbox.thumbs = gal.thumbnails?.length ? gal.thumbnails : (gal.images || []);
+          state.lightbox.index = 0;
+          state.lightbox.scale = 1;
+          state.lightbox.tx = 0;
+          state.lightbox.ty = 0;
+          const idx = (state.items || []).findIndex(x => Number(x.item_id) === id);
+          if (idx >= 0) {
+            state.items[idx].images = state.lightbox.images;
+            state.items[idx].thumbnails = state.lightbox.thumbs;
+            state.items[idx].image_url = state.lightbox.thumbs[0] || state.lightbox.images[0] || state.items[idx].image_url;
+            state.items[idx].image_count = state.lightbox.images.length;
+          }
+          if (state.lightbox.open && state.lightbox.itemId === id) renderLightbox();
+        }
+      } catch (e) {
+        if (!state.lightbox.images.length) toast(e.message || 'Could not load images', 'err');
+      }
+    }
+
+    /** @deprecated use openItemDetail */
+    async function openGallery(itemId, titleHint) {
+      return openItemDetail(itemId, titleHint);
+    }
+
+    function wireLightboxZoom() {
+      const stage = $('lbStage');
+      if (!stage || stage._zoomWired) return;
+      stage._zoomWired = true;
+
+      stage.addEventListener('wheel', (e) => {
+        if (!state.lightbox.open) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        setZoom(state.lightbox.scale * factor, e.clientX, e.clientY);
+      }, { passive: false });
+
+      stage.addEventListener('dblclick', (e) => {
+        if (!state.lightbox.open) return;
+        e.preventDefault();
+        if (state.lightbox.scale > 1.05) setZoom(1);
+        else setZoom(2.5, e.clientX, e.clientY);
+      });
+
+      const onDown = (x, y) => {
+        if (state.lightbox.scale <= 1.02) return;
+        state.lightbox.dragging = true;
+        state.lightbox.lastX = x;
+        state.lightbox.lastY = y;
+        stage.classList.add('dragging');
+      };
+      const onMove = (x, y) => {
+        if (!state.lightbox.dragging) return;
+        state.lightbox.tx += x - state.lightbox.lastX;
+        state.lightbox.ty += y - state.lightbox.lastY;
+        state.lightbox.lastX = x;
+        state.lightbox.lastY = y;
+        applyZoomTransform();
+      };
+      const onUp = () => {
+        state.lightbox.dragging = false;
+        stage.classList.remove('dragging');
+      };
+
+      stage.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        onDown(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onUp);
+
+      // Touch: pan + pinch
+      stage.addEventListener('touchstart', (e) => {
+        if (!state.lightbox.open) return;
+        if (e.touches.length === 1) {
+          onDown(e.touches[0].clientX, e.touches[0].clientY);
+        } else if (e.touches.length === 2) {
+          state.lightbox.dragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          state.lightbox.pinchStartDist = Math.hypot(dx, dy);
+          state.lightbox.pinchStartScale = state.lightbox.scale;
+        }
+      }, { passive: true });
+      stage.addEventListener('touchmove', (e) => {
+        if (!state.lightbox.open) return;
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (state.lightbox.pinchStartDist > 0) {
+            const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            setZoom(
+              state.lightbox.pinchStartScale * (dist / state.lightbox.pinchStartDist),
+              midX,
+              midY
+            );
+          }
+        } else if (e.touches.length === 1 && state.lightbox.dragging) {
+          e.preventDefault();
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+      stage.addEventListener('touchend', onUp);
+      stage.addEventListener('touchcancel', onUp);
+
+      $('lbZoomIn')?.addEventListener('click', () => setZoom(state.lightbox.scale * 1.25));
+      $('lbZoomOut')?.addEventListener('click', () => setZoom(state.lightbox.scale / 1.25));
+      $('lbZoomReset')?.addEventListener('click', () => setZoom(1));
+      $('lbZoomFit')?.addEventListener('click', () => setZoom(1));
+    }
+
+    function wireItemActions(root) {
+      root.querySelectorAll('.open-gallery').forEach(el => {
+        const open = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openItemDetail(el.dataset.id, el.dataset.title);
+        };
+        el.addEventListener('click', open);
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') open(e);
+        });
+      });
+      root.querySelectorAll('.set-max').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const input = root.querySelector(`.max-total-input[data-id="${id}"]`);
+          const val = parseFloat(input?.value);
+          if (!val || val <= 0) return toast('Enter a max total (includes ship + handling)', 'warn');
+          try {
+            const r = await api('/api/bidding/max-bid', {
+              method: 'POST',
+              body: JSON.stringify({ item_id: Number(id), max_total: val }),
+            });
+            toast(r.message || `Max total ${money(val)} → bid ${money(r.max_bid)}`);
+            await loadView();
+            if (state.detailOpen) refreshDetailIfOpen();
+          } catch (e) { toast(e.message, 'err'); }
+        });
+      });
+      root.querySelectorAll('.place-bid').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const known = (state.items || []).find(x => String(x.item_id) === String(id));
+          let bid = known?.max_bid;
+          if (bid == null) {
+            const input = root.querySelector(`.max-total-input[data-id="${id}"]`);
+            const total = parseFloat(input?.value);
+            if (total > 0) {
+              const ship = Number(known?.shipping_cost || 0);
+              const hand = Number(known?.handling_cost || 0);
+              bid = Math.max(0.01, total - ship - hand);
+            }
+          }
+          if (!bid || bid <= 0) return toast('Set max total first (or enter amount)', 'warn');
+          const title = known?.title || `#${id}`;
+          if (!confirm(`Place a REAL bid of ${money(bid)} on:\n${title}\n\nThis submits to ShopGoodwill.`)) {
+            return;
+          }
+          btn.disabled = true;
+          try {
+            const r = await api('/api/bidding/place', {
+              method: 'POST',
+              body: JSON.stringify({ item_id: Number(id), bid_amount: bid, dry_run: false }),
+            });
+            toast(r.message || `Bid ${money(bid)} submitted for #${id}`, r.ok === false ? 'err' : 'ok');
+            await loadView();
+            if (state.detailOpen) refreshDetailIfOpen();
+          } catch (e) { toast(e.message, 'err'); }
+          finally { btn.disabled = false; }
+        });
+      });
+      root.querySelectorAll('.refresh-item').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          btn.disabled = true;
+          const prev = btn.textContent;
+          btn.textContent = '…';
+          try {
+            const r = await api(`/api/items/${id}/refresh`, {
+              method: 'POST',
+              body: JSON.stringify({ download_images: true }),
+            });
+            toast(r.message || `Refreshed #${id}`);
+            if (r.item) {
+              const idx = (state.items || []).findIndex(x => String(x.item_id) === String(id));
+              if (idx >= 0) {
+                state.items[idx] = { ...state.items[idx], ...r.item };
+                if (state.detailOpen && String(state.detailItemId) === String(id)) {
+                  renderItemDetailInfo(state.items[idx]);
+                  if ($('itemDetailTitle')) {
+                    $('itemDetailTitle').textContent = state.items[idx].title || `Item #${id}`;
+                  }
+                  if (r.item.images?.length || r.item.thumbnails?.length) {
+                    state.lightbox.images = r.item.images?.length ? r.item.images : (r.item.thumbnails || []);
+                    state.lightbox.thumbs = r.item.thumbnails?.length ? r.item.thumbnails : (r.item.images || []);
+                    renderLightbox();
+                  }
+                }
+                renderBidding({ keepResultInfo: true });
+              } else {
+                await loadView();
+              }
+            } else {
+              await loadView();
+            }
+          } catch (e) { toast(e.message, 'err'); }
+          finally {
+            btn.disabled = false;
+            btn.textContent = prev;
+          }
+        });
+      });
+      root.querySelectorAll('.dont-care-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          if (!confirm(`Move item #${id} to Don't care?\nIt will leave Open/Closed items.`)) return;
+          btn.disabled = true;
+          try {
+            const r = await api(`/api/items/${id}/dont-care`, {
+              method: 'POST',
+              body: JSON.stringify({ dont_care: true }),
+            });
+            toast(r.message || `Moved #${id} to Don't care`);
+            state.items = (state.items || []).filter(x => String(x.item_id) !== String(id));
+            if (state.detailOpen && String(state.detailItemId) === String(id)) closeItemDetail();
+            if (!state.items.length) await loadView();
+            else renderBidding({ keepResultInfo: true });
+          } catch (e) { toast(e.message, 'err'); }
+          finally { btn.disabled = false; }
+        });
+      });
+      root.querySelectorAll('.restore-care').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          btn.disabled = true;
+          try {
+            const r = await api(`/api/items/${id}/dont-care`, {
+              method: 'POST',
+              body: JSON.stringify({ dont_care: false }),
+            });
+            toast(r.message || `Restored #${id}`);
+            state.items = (state.items || []).filter(x => String(x.item_id) !== String(id));
+            if (state.detailOpen && String(state.detailItemId) === String(id)) closeItemDetail();
+            if (!state.items.length) await loadView();
+            else renderBidding({ keepResultInfo: true });
+          } catch (e) { toast(e.message, 'err'); }
+          finally { btn.disabled = false; }
+        });
+      });
+      root.querySelectorAll('.delete-item').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const known = (state.items || []).find(x => String(x.item_id) === String(id));
+          if (known && (known.max_bid != null || known.max_total != null)) {
+            return toast('Bidded items are kept — clear max bid first if you really want to remove it', 'warn');
+          }
+          if (!confirm(`Delete item #${id} from local cache?\nRemoves info + pictures. Bidded items are never deleted.`)) {
+            return;
+          }
+          btn.disabled = true;
+          try {
+            const r = await api('/api/items/delete', {
+              method: 'POST',
+              body: JSON.stringify({ item_ids: [Number(id)], keep_bidded: true }),
+            });
+            if ((r.deleted_items || 0) < 1) {
+              toast(r.message || 'Nothing deleted (maybe bidded or won)', 'warn');
+            } else {
+              toast(r.message || `Deleted #${id}`);
+              state.items = (state.items || []).filter(x => String(x.item_id) !== String(id));
+              if (state.detailOpen && String(state.detailItemId) === String(id)) closeItemDetail();
+              if (!state.items.length) await loadView();
+              else renderBidding({ keepResultInfo: true });
+            }
+          } catch (e) { toast(e.message, 'err'); }
+          finally { btn.disabled = false; }
+        });
+      });
+    }
+
+    function updateDeleteTabBtn() {
+      const btn = $('deleteTabItemsBtn');
+      if (!btn) return;
+      const show = state.view === 'cached-closed' || state.view === 'dont-care';
+      btn.style.display = show ? '' : 'none';
+      if (state.view === 'cached-closed') {
+        btn.textContent = 'Delete closed items';
+        btn.title = 'Delete all closed catalog item info + pictures (skips bidded & won)';
+      } else if (state.view === 'dont-care') {
+        btn.textContent = "Delete don't-care items";
+        btn.title = "Delete all don't-care item info + pictures (skips bidded & won)";
+      }
+    }
+
+    function snapshotMaxTotalDraft() {
+      const el = document.activeElement;
+      if (!el) return null;
+      const isMax = el.classList?.contains('max-total-input') || el.id === 'quickMaxTotal';
+      if (!isMax) return null;
+      return {
+        id: el.id || '',
+        itemId: el.dataset?.id || '',
+        value: el.value,
+        start: el.selectionStart,
+        end: el.selectionEnd,
+      };
+    }
+
+    function restoreMaxTotalDraft(draft) {
+      if (!draft) return;
+      let inp = null;
+      if (draft.id) inp = $(draft.id);
+      if (!inp && draft.itemId) {
+        inp = document.querySelector(`.max-total-input[data-id="${draft.itemId}"]`);
+      }
+      if (!inp) return;
+      inp.value = draft.value;
+      inp.focus();
+      try {
+        const s = draft.start ?? draft.value.length;
+        const e = draft.end ?? s;
+        inp.setSelectionRange(s, e);
+      } catch (_) {}
+    }
+
+    function isTypingMaxTotal() {
+      return !!snapshotMaxTotalDraft();
+    }
+
+    function itemDomRoots(itemId) {
+      return document.querySelectorAll(`.card[data-id="${itemId}"], tr[data-id="${itemId}"]`);
+    }
+
+    function patchItemPriceDom(it) {
+      const id = it.item_id;
+      if (!id) return;
+      itemDomRoots(id).forEach(root => {
+        root.querySelectorAll('.js-price').forEach(el => { el.textContent = money(it.current_price); });
+        root.querySelectorAll('.js-bids').forEach(el => {
+          el.textContent = it.num_bids != null ? `· ${it.num_bids} bids` : '';
+        });
+        root.querySelectorAll('.js-ship').forEach(el => { el.textContent = money(it.shipping_cost); });
+        root.querySelectorAll('.js-hand').forEach(el => { el.textContent = money(it.handling_cost); });
+        root.querySelectorAll('.js-fees').forEach(el => {
+          el.textContent = money(it.fees_total ?? ((it.shipping_cost || 0) + (it.handling_cost || 0)));
+        });
+        root.querySelectorAll('.js-total-est').forEach(el => { el.textContent = money(it.total_est); });
+        root.querySelectorAll('.js-end-est').forEach(el => {
+          el.textContent = `Ends ET: ${it.end_time_est || '—'}`;
+        });
+        const cd = root.querySelector('.countdown');
+        if (cd && it.end_time_utc) cd.setAttribute('data-end-utc', it.end_time_utc);
+        root.classList.toggle('ending-soon', !!it.ending_soon && !it.ended);
+        root.classList.toggle('ended', !!it.ended);
+      });
+    }
+
+    function insertItemDom(it) {
+      const grid = document.querySelector('#content .grid');
+      const tbody = document.querySelector('#content table.data tbody');
+      const host = (state.layout === 'list') ? tbody : grid;
+      if (!host) {
+        renderBidding({ keepResultInfo: true });
+        return;
+      }
+      const tmp = document.createElement(state.layout === 'list' ? 'tbody' : 'div');
+      tmp.innerHTML = (state.layout === 'list' ? itemListRow(it) : itemCard(it)).trim();
+      const node = tmp.firstElementChild;
+      if (!node) return;
+      const secs = Number(it.seconds_remaining);
+      let placed = false;
+      if (Number.isFinite(secs)) {
+        for (const child of host.children) {
+          const existing = (state.items || []).find(x => String(x.item_id) === String(child.dataset.id));
+          const es = Number(existing?.seconds_remaining);
+          if (Number.isFinite(es) && secs < es) {
+            host.insertBefore(node, child);
+            placed = true;
+            break;
+          }
+        }
+      }
+      if (!placed) host.appendChild(node);
+      wireItemActions(node);
+    }
+
+    function mergeRefreshItems(incoming) {
+      const list = incoming || [];
+      const byId = new Map((state.items || []).map(it => [Number(it.item_id), it]));
+      const newOnes = [];
+      let priceChanged = 0;
+      for (const raw of list) {
+        const id = Number(raw.item_id);
+        if (!id) continue;
+        const prev = byId.get(id);
+        if (!prev) {
+          byId.set(id, raw);
+          newOnes.push(raw);
+          continue;
+        }
+        const before = prev.current_price;
+        const beforeBids = prev.num_bids;
+        if (raw.current_price != null) prev.current_price = raw.current_price;
+        if (raw.num_bids != null) prev.num_bids = raw.num_bids;
+        if (raw.end_time_utc) prev.end_time_utc = raw.end_time_utc;
+        if (raw.end_time_est) prev.end_time_est = raw.end_time_est;
+        if (raw.seconds_remaining != null) prev.seconds_remaining = raw.seconds_remaining;
+        if (raw.ending_soon != null) prev.ending_soon = raw.ending_soon;
+        if (raw.ended != null) prev.ended = raw.ended;
+        const fees = Number(prev.fees_total ?? ((prev.shipping_cost || 0) + (prev.handling_cost || 0)));
+        if (prev.current_price != null) {
+          prev.total_est = Math.round((Number(prev.current_price) + fees) * 100) / 100;
+        }
+        if (prev.current_price !== before || prev.num_bids !== beforeBids) priceChanged += 1;
+        patchItemPriceDom(prev);
+      }
+      const origIds = (state.items || []).map(it => Number(it.item_id));
+      const kept = origIds.map(id => byId.get(id)).filter(Boolean);
+      state.items = kept.concat(newOnes);
+      const contentEmpty = !$('content')?.querySelector('.grid, table.data');
+      if (contentEmpty && (state.items || []).length) {
+        renderBidding({ keepResultInfo: true });
+      } else {
+        newOnes.forEach(insertItemDom);
+      }
+      return { added: newOnes.length, priceChanged };
+    }
+
+    function renderBidding(opts = {}) {
+      const draft = snapshotMaxTotalDraft();
+      const items = filteredItems();
+      const withMax = items.filter(i => i.max_bid != null).length;
+      const soon = items.filter(i => i.ending_soon && !i.ended).length;
+      const progressMode = !!opts.progressMode;
+      if (!opts.keepResultInfo) {
+        $('resultInfo').textContent =
+          `${items.length} listings · ${withMax} with max bid · ${soon} ending <1h · times in ET`;
+      }
+
+      const progressSlot = progressMode ? `<div id="searchProgressHost"></div>` : '';
+
+      if (!items.length) {
+        if (progressMode) {
+          $('content').innerHTML = `${progressSlot}<div class="empty" id="searchEmptyHint">Working…</div>`;
+          return;
+        }
+        $('content').innerHTML = `<div class="empty">No items match. Favorite auctions on ShopGoodwill, then refresh.<br/>Or use Quick schedule on the left.</div>`;
+        return;
+      }
+
+      if (state.layout === 'list') {
+        $('content').innerHTML = `
+          ${progressSlot}
+          <div style="overflow:auto">
+            <table class="data">
+              <thead><tr>
+                <th></th><th>ID</th><th>Title</th><th>Price</th><th>Ship</th><th>Hand</th><th>Total</th>
+                <th>Max total</th><th>Ends (ET)</th><th>Countdown</th><th>Actions</th>
+              </tr></thead>
+              <tbody>${items.map(itemListRow).join('')}</tbody>
+            </table>
+          </div>`;
+      } else {
+        $('content').innerHTML = `${progressSlot}<div class="grid">${items.map(itemCard).join('')}</div>`;
+      }
+      wireItemActions($('content'));
+      tickClocks();
+      restoreMaxTotalDraft(draft);
+    }
+
+    function fillCategories(tree) {
+      // Full SGW tree kept for name→parent mapping and Browse/Search when needed
+      if (tree && tree.length) state.categories = tree;
+      // List views: only categories present on currently loaded items
+      if (state.view !== 'browse' && state.view !== 'search') {
+        fillFilterCategoriesFromItems(state.items || []);
+        return;
+      }
+      const sel = $('categorySelect');
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = `<option value="">All categories</option>` +
+        (state.categories || []).map(c =>
+          `<option value="${c.categoryId}">${escapeHtml(c.name || '')}</option>`
+        ).join('');
+      if (cur) sel.value = cur;
+      state.filterCatTree = null; // use full tree for subcats on Browse/Search
+      fillSubcategories();
+    }
+
+    /**
+     * Build category/subcategory dropdowns from items currently in memory only
+     * (not the full ShopGoodwill catalog).
+     */
+    function fillFilterCategoriesFromItems(items) {
+      const sel = $('categorySelect');
+      const subSel = $('subcategorySelect');
+      if (!sel) return;
+
+      const curTop = sel.value;
+      const curSub = subSel?.value || '';
+
+      // Map leaf id/name → top-level parent via full tree when available
+      const leafToTop = new Map(); // leafId -> top node
+      const nameToTop = new Map(); // lower name -> top node
+      const nameToLeaf = new Map(); // lower name -> { top, leaf }
+      for (const top of state.categories || []) {
+        const tName = String(top.name || '').toLowerCase();
+        if (tName) nameToTop.set(tName, top);
+        leafToTop.set(Number(top.categoryId), top);
+        for (const ch of top.children || []) {
+          leafToTop.set(Number(ch.categoryId), top);
+          const n = String(ch.name || '').toLowerCase();
+          if (n) {
+            nameToTop.set(n, top);
+            nameToLeaf.set(n, { top, leaf: ch });
+          }
+        }
+      }
+
+      // parentKey -> { topId, topName, subs: Map<subKey, {id,name}> }
+      const byTop = new Map();
+
+      const ensureTop = (topId, topName) => {
+        const key = String(topId || topName || 'unknown');
+        if (!byTop.has(key)) {
+          byTop.set(key, {
+            topId: topId || key,
+            topName: topName || `Category ${topId || ''}`.trim(),
+            subs: new Map(),
+          });
+        }
+        return byTop.get(key);
+      };
+
+      for (const it of items || []) {
+        const cid = Number(it.category_id || it.categoryId || 0) || 0;
+        const cname = String(it.category_name || it.category || '').trim();
+        if (!cid && !cname) continue;
+
+        let top = cid ? leafToTop.get(cid) : null;
+        if (!top && cname) top = nameToTop.get(cname.toLowerCase()) || null;
+
+        if (top) {
+          const entry = ensureTop(Number(top.categoryId), top.name || cname);
+          // Is this item a child leaf under top?
+          const kids = top.children || [];
+          let leaf = cid ? kids.find(k => Number(k.categoryId) === cid) : null;
+          if (!leaf && cname) {
+            leaf = kids.find(k => String(k.name || '').toLowerCase() === cname.toLowerCase());
+          }
+          // Item is the top category itself, or unmapped leaf name under top
+          if (leaf) {
+            entry.subs.set(String(leaf.categoryId), {
+              id: Number(leaf.categoryId),
+              name: leaf.name || cname,
+            });
+          } else if (cname && String(top.name || '').toLowerCase() !== cname.toLowerCase()) {
+            // Unknown child name under this top — still list it as a sub option
+            const subKey = cid ? String(cid) : `n:${cname.toLowerCase()}`;
+            entry.subs.set(subKey, { id: cid || subKey, name: cname });
+          }
+        } else {
+          // No tree match — treat item category as its own top-level option
+          const topId = cid || `n:${cname.toLowerCase()}`;
+          ensureTop(topId, cname || `Category ${cid}`);
+        }
+      }
+
+      const tops = Array.from(byTop.values()).sort((a, b) =>
+        String(a.topName).localeCompare(String(b.topName), undefined, { sensitivity: 'base' })
+      );
+
+      // Stash for fillSubcategories / filter matching
+      state.filterCatTree = tops.map(t => ({
+        categoryId: t.topId,
+        name: t.topName,
+        children: Array.from(t.subs.values())
+          .sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' }))
+          .map(s => ({ categoryId: s.id, name: s.name })),
+      }));
+
+      sel.innerHTML = `<option value="">All categories</option>` +
+        state.filterCatTree.map(c =>
+          `<option value="${escapeHtml(String(c.categoryId))}">${escapeHtml(c.name || '')}</option>`
+        ).join('');
+
+      // Restore prior selection if still present
+      if (curTop && [...sel.options].some(o => o.value === curTop)) {
+        sel.value = curTop;
+      } else {
+        sel.value = '';
+      }
+      fillSubcategories();
+      if (curSub && subSel && [...subSel.options].some(o => o.value === curSub)) {
+        subSel.value = curSub;
+      }
+    }
+
+    function categoryTreeForSelects() {
+      // Prefer item-derived tree on list views; full SGW tree on Browse/Search
+      if (state.filterCatTree && state.view !== 'browse' && state.view !== 'search') {
+        return state.filterCatTree;
+      }
+      return state.categories || [];
+    }
+
+    function fillSubcategories() {
+      const parentId = String($('categorySelect')?.value || '');
+      const sub = $('subcategorySelect');
+      if (!sub) return;
+      const tree = categoryTreeForSelects();
+      const parent = tree.find(c => String(c.categoryId) === parentId);
+      const kids = (parent && parent.children) || [];
+      const cur = sub.value;
+      sub.innerHTML = `<option value="">Any / all in category</option>` +
+        kids.map(c =>
+          `<option value="${escapeHtml(String(c.categoryId))}">${escapeHtml(c.name || '')}</option>`
+        ).join('');
+      if (cur && [...sub.options].some(o => o.value === cur)) sub.value = cur;
+      else sub.value = '';
+    }
+
+    function selectedCategoryId() {
+      const subRaw = $('subcategorySelect')?.value || '';
+      const topRaw = $('categorySelect')?.value || '';
+      const sub = Number(subRaw);
+      if (subRaw && Number.isFinite(sub) && sub > 0) return sub;
+      const top = Number(topRaw);
+      if (topRaw && Number.isFinite(top) && top > 0) return top;
+      return null;
+    }
+
+    function updateBrowseControls() {
+      const show = state.view === 'browse' || state.view === 'search';
+      if ($('browseControls')) $('browseControls').style.display = show ? '' : 'none';
+    }
+
+    // Item detail + gallery controls
+    wireLightboxZoom();
+    $('itemDetailBack')?.addEventListener('click', () => closeItemDetail());
+    $('camCaptureBtn')?.addEventListener('click', () => captureOrderItemPhoto());
+    $('camCloseBtn')?.addEventListener('click', () => closeOrderItemCamera());
+    $('lbClose')?.addEventListener('click', () => {
+      if (state.detailOpen) closeItemDetail();
+      else closeLightbox();
+    });
+    $('lbPrev')?.addEventListener('click', () => lightboxStep(-1));
+    $('lbNext')?.addEventListener('click', () => lightboxStep(1));
+    // In detail mode, backdrop clicks should not dismiss (use Back / Esc)
+    document.addEventListener('keydown', (e) => {
+      if ($('camModal')?.classList.contains('open')) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeOrderItemCamera();
+        }
+        return;
+      }
+      if (state.detailOpen) {
+        // Don't steal Backspace from form fields
+        const tag = (e.target && e.target.tagName) || '';
+        const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+          || (e.target && e.target.isContentEditable);
+        if (e.key === 'Escape' || (e.key === 'Backspace' && !typing)) {
+          e.preventDefault();
+          closeItemDetail();
+          return;
+        }
+        if (!state.lightbox.open) return;
+        if (e.key === 'ArrowLeft') lightboxStep(-1);
+        if (e.key === 'ArrowRight') lightboxStep(1);
+        if (e.key === '+' || e.key === '=') setZoom(state.lightbox.scale * 1.2);
+        if (e.key === '-' || e.key === '_') setZoom(state.lightbox.scale / 1.2);
+        if (e.key === '0') setZoom(1);
+        return;
+      }
+      if (!state.lightbox.open) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') lightboxStep(-1);
+      if (e.key === 'ArrowRight') lightboxStep(1);
+      if (e.key === '+' || e.key === '=') setZoom(state.lightbox.scale * 1.2);
+      if (e.key === '-' || e.key === '_') setZoom(state.lightbox.scale / 1.2);
+      if (e.key === '0') setZoom(1);
+    });
+
+    async function loadHealth() {
+      try {
+        const h = await api('/api/health');
+        const badge = $('authBadge');
+        if (h.auth?.configured) {
+          badge.textContent = h.auth.logged_in || h.auth.configured ? 'auth ready' : 'auth set';
+          badge.className = 'badge ok';
+        } else {
+          badge.textContent = 'no credentials';
+          badge.className = 'badge err';
+        }
+        if (h.clock_et) $('clockEt').textContent = h.clock_et;
+        if (h.db && $('dbStats')) {
+          $('dbStats').textContent =
+            `DB: ${h.db.items} items · ${h.db.orders} orders · ${h.db.order_items || 0} order-lines · ${h.db.categories} cats · zip ${h.ship_zip || ''}`;
+        }
+      } catch (e) {
+        $('authBadge').textContent = 'server down';
+        $('authBadge').className = 'badge err';
+      }
+    }
+
+    async function loadBidding(typeOverride) {
+      const expectedView = state.view;
+      const load = beginViewLoad(expectedView);
+      const type = typeOverride || (expectedView === 'closed' ? 'close' : 'open');
+      // Soft auto-refresh: keep current list while fetching (avoids flash + scroll jump)
+      const soft = state._softRefresh && AUTO_REFRESH_VIEWS.has(expectedView);
+      if (!soft) {
+        $('content').innerHTML = `<div class="empty">${
+          type === 'close' ? 'Loading closed favorites…' : 'Loading open favorites + active bids…'
+        }</div>`;
+      }
+      try {
+        // Fast list first; background enrich only on a real tab open (not 60s refresh)
+        const qs = new URLSearchParams({ type });
+        if (soft || type !== 'open') qs.set('enrich', '0');
+        const data = await api(`/api/bidding?${qs}`);
+        if (!load.stillHere()) return;
+        const incoming = data.items || [];
+        if (soft && (state.items || []).length) {
+          mergeRefreshItems(incoming);
+        } else {
+          state.items = incoming;
+        }
+        if (!soft) fillFilterCategoriesFromItems(state.items);
+        state.sniper = data.sniper;
+        if (state.sniper && type === 'open') {
+          $('sniperBox').innerHTML = `
+            Snipe window: <b>${escapeHtml(state.sniper.bid_snipe_time_delta || '—')}</b><br/>
+            Loop every: <b>${escapeHtml(String(state.sniper.refresh_seconds ?? '—'))}s</b><br/>
+            Alerts: <b>${escapeHtml((state.sniper.alert_time_deltas || []).join(', ') || '—')}</b><br/>
+            <span class="hint">Bidding (EST) = ShopGoodwill favorites or items with a max bid/total. Nothing else.</span>`;
+        }
+        if (data.db && $('dbStats')) {
+          $('dbStats').textContent =
+            `DB: ${data.db.items} items · ${data.db.orders} orders · ${data.db.categories} cats`;
+        }
+        if (type === 'open' && data.mode === 'favorites_and_bids') {
+          $('statsBar').innerHTML = `
+            <span><b>${data.count ?? state.items.length}</b> bidding</span>
+            <span><b>${data.favorites_count ?? 0}</b> favorites</span>
+            <span><b>${data.bidded_count ?? 0}</b> with bid</span>
+            <span>fetched <b>${escapeHtml(data.fetched_at_est || '')}</b></span>`;
+        } else {
+          $('statsBar').innerHTML = `
+            <span><b>${data.count ?? state.items.length}</b> ${type}</span>
+            <span>fetched <b>${escapeHtml(data.fetched_at_est || '')}</b></span>`;
+        }
+        if (!(soft && (state.items || []).length)) renderBidding();
+        if (type === 'open' && data.enrich_job_id && !soft) {
+          pollBiddingEnrich(data.enrich_job_id);
+        }
+      } catch (e) {
+        if (!load.stillHere()) return;
+        $('content').innerHTML = `<div class="empty">Error: ${escapeHtml(e.message)}<br/>Check Settings / .env credentials.</div>`;
+        toast(e.message, 'err');
+      }
+    }
+
+    async function pollBiddingEnrich(jobId) {
+      const token = ++state.biddingEnrichToken;
+      const view = state.view;
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+      while (state.biddingEnrichToken === token && state.view === view) {
+        try {
+          const job = await api(`/api/bidding/enrich/${encodeURIComponent(jobId)}`);
+          if (state.biddingEnrichToken !== token || state.view !== view) return;
+          const updated = job.items || [];
+          if (updated.length) {
+            const byId = new Map(updated.map(it => [Number(it.item_id), it]));
+            (state.items || []).forEach(it => {
+              const u = byId.get(Number(it.item_id));
+              if (!u) return;
+              if (u.current_price != null) it.current_price = u.current_price;
+              if (u.num_bids != null) it.num_bids = u.num_bids;
+              if (u.shipping_cost != null) it.shipping_cost = u.shipping_cost;
+              if (u.handling_cost != null) it.handling_cost = u.handling_cost;
+              if (u.fees_total != null) it.fees_total = u.fees_total;
+              if (u.total_est != null) it.total_est = u.total_est;
+              if (u.end_time_utc) it.end_time_utc = u.end_time_utc;
+              if (u.end_time_est) it.end_time_est = u.end_time_est;
+              patchItemPriceDom(it);
+            });
+          }
+          if ($('resultInfo') && !job.finished) {
+            const extra = job.message ? ` · ${job.message}` : '';
+            const base = $('resultInfo').textContent.replace(/ · Updat.*$/i, '');
+            $('resultInfo').textContent = `${base}${extra}`;
+          }
+          if (job.finished) {
+            if ($('resultInfo')) {
+              const base = $('resultInfo').textContent.replace(/ · Updat.*$/i, '');
+              $('resultInfo').textContent = base;
+            }
+            return;
+          }
+        } catch (_) {
+          return;
+        }
+        await sleep(900);
+      }
+    }
+
+    async function loadCached(status) {
+      const expectedView = state.view;
+      const load = beginViewLoad(expectedView);
+      const st = status === 'closed' ? 'closed' : 'open';
+      const label = st === 'closed' ? 'closed items' : 'open items';
+      const soft = state._softRefresh;
+      if (!soft) {
+        $('content').innerHTML = `<div class="empty">Loading ${label}…</div>`;
+      }
+      try {
+        // Load full cache set for this status; category filter is client-side only
+        // so the Category dropdown always lists every category present in the list.
+        const params = new URLSearchParams({ status: st, limit: '300' });
+        const q = ($('q')?.value || '').trim();
+        if (q) params.set('q', q);
+        const data = await api(`/api/cached?${params}`);
+        if (!load.stillHere()) return;
+        state.items = data.items || [];
+        fillFilterCategoriesFromItems(state.items);
+        if (data.db && $('dbStats')) {
+          $('dbStats').textContent =
+            `DB: ${data.db.items} items · ${data.db.orders} orders · ${data.db.categories} cats`;
+        }
+        $('statsBar').innerHTML = `
+          <span><b>${data.total ?? state.items.length}</b> ${label}</span>
+          <span>showing <b>${state.items.length}</b></span>
+          <span>no bid · wins excluded · don't-care hidden</span>
+          <span>fetched <b>${escapeHtml(data.fetched_at_est || '')}</b></span>`;
+        renderBidding();
+        $('resultInfo').textContent =
+          `${state.items.length} ${label}` +
+          (q ? ` matching “${q}”` : '') +
+          ' · local cache · unbidded · purchased/won excluded · use Don\'t care to hide';
+        if (!state.items.length) {
+          $('content').innerHTML = `<div class="empty">
+            No ${label} yet.<br/>
+            Use <b>Browse categories</b> or <b>Search</b> to add listings.<br/>
+            Max-bid items → <b>Bidding</b>. Won purchases → <b>Orders</b> (not listed here).<br/>
+            Ignored items → <b>Don't care</b> tab.
+          </div>`;
+        }
+      } catch (e) {
+        if (!load.stillHere()) return;
+        $('content').innerHTML = `<div class="empty">Error: ${escapeHtml(e.message)}</div>`;
+        toast(e.message, 'err');
+      }
+    }
+
+    async function loadDontCare() {
+      const expectedView = 'dont-care';
+      const load = beginViewLoad(expectedView);
+      const soft = state._softRefresh;
+      if (!soft) {
+        $('content').innerHTML = `<div class="empty">Loading don't-care items…</div>`;
+      }
+      try {
+        const params = new URLSearchParams({ limit: '300' });
+        const q = ($('q')?.value || '').trim();
+        if (q) params.set('q', q);
+        const data = await api(`/api/dont-care?${params}`);
+        if (!load.stillHere()) return;
+        state.items = (data.items || []).map(it => ({ ...it, dont_care: true }));
+        fillFilterCategoriesFromItems(state.items);
+        if (data.db && $('dbStats')) {
+          $('dbStats').textContent =
+            `DB: ${data.db.items} items · ${data.db.orders} orders · ${data.db.categories} cats`;
+        }
+        $('statsBar').innerHTML = `
+          <span><b>${data.total ?? state.items.length}</b> don't care</span>
+          <span>showing <b>${state.items.length}</b></span>
+          <span>fetched <b>${escapeHtml(data.fetched_at_est || '')}</b></span>`;
+        renderBidding();
+        $('resultInfo').textContent =
+          `${state.items.length} ignored items` +
+          (q ? ` matching “${q}”` : '') +
+          ' · Restore returns them to Open/Closed';
+        if (!state.items.length) {
+          $('content').innerHTML = `<div class="empty">
+            No don't-care items.<br/>
+            On <b>Open items</b> or <b>Closed items</b>, click <b>Don't care</b> / <b>Ignore</b> to move listings here.
+          </div>`;
+        }
+      } catch (e) {
+        if (!load.stillHere()) return;
+        $('content').innerHTML = `<div class="empty">Error: ${escapeHtml(e.message)}</div>`;
+        toast(e.message, 'err');
+      }
+    }
+
+    function renderSearchProgress(job) {
+      const total = Number(job.total || 0);
+      const done = Number(job.done || 0);
+      const sgwTotal = job.sgw_item_count != null ? Number(job.sgw_item_count) : null;
+      const listed = Number(job.listed || 0);
+      const pages = Number(job.pages_fetched || 0);
+      const active = Array.isArray(job.active) ? job.active : [];
+      const recent = Array.isArray(job.recent_done) ? job.recent_done.slice().reverse() : [];
+      const imgPending = Number(job.images_pending || 0);
+      const src = job.query_name || job.source_label || '';
+      const pct = job.percent != null
+        ? Math.min(100, Number(job.percent))
+        : (total ? Math.min(100, Math.round((done / total) * 100)) : (
+            job.phase === 'listing' ? Math.min(35, 8 + pages * 10) : (job.finished ? 100 : 15)
+          ));
+      const msg = job.message || 'Working…';
+      let stepLabel = '';
+      if (job.phase === 'listing') {
+        stepLabel = 'Step 1/3 · Listing via get_query_results';
+        if (sgwTotal != null) stepLabel += ` · SGW has ${sgwTotal} match(es)`;
+        if (listed) stepLabel += ` · loaded ${listed}`;
+        if (pages) stepLabel += ` · page ${pages}`;
+      } else if (job.phase === 'data' || job.phase === 'enriching') {
+        stepLabel = total
+          ? `Step 2/3 · Item data ${done} of ${total} (earliest bid end first)`
+          : 'Step 2/3 · Fetching item data (earliest end first)';
+      } else if (job.phase === 'images') {
+        stepLabel = total
+          ? `Step 3/3 · Pictures ${done} of ${total} (same order · earliest end first)`
+          : 'Step 3/3 · Downloading pictures';
+        if (imgPending) stepLabel += ` · ${imgPending} remaining`;
+      } else if (job.phase === 'done' || job.finished) {
+        stepLabel = total ? `Finished · ${done || total} of ${total}` : 'Finished';
+      } else {
+        stepLabel = job.phase || 'Working';
+      }
+
+      const statusChip = (s) => {
+        if (s === 'data') return '<span class="chip warn">data</span>';
+        if (s === 'images') return '<span class="chip">images</span>';
+        if (s === 'ok') return '<span class="chip good">ok</span>';
+        if (s === 'skip') return '<span class="chip">skip</span>';
+        if (s === 'err') return '<span class="chip danger">err</span>';
+        if (s === 'images_done') return '<span class="chip good">pics</span>';
+        return `<span class="chip">${escapeHtml(String(s || ''))}</span>`;
+      };
+
+      const activeHtml = active.length
+        ? `<div style="margin-top:10px">
+            <div class="muted" style="font-size:.72rem;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Now processing</div>
+            <ul style="margin:0;padding-left:18px;line-height:1.45;font-size:.82rem;color:var(--text)">
+              ${active.map(a => `
+                <li>
+                  ${statusChip(a.status)}
+                  <code>#${escapeHtml(String(a.item_id ?? ''))}</code>
+                  ${escapeHtml(a.title || '')}
+                  ${a.detail ? `<span class="muted"> — ${escapeHtml(a.detail)}</span>` : ''}
+                </li>`).join('')}
+            </ul>
+          </div>`
+        : ((job.phase === 'data' || job.phase === 'images' || job.phase === 'enriching') && !job.finished
+          ? `<div class="muted" style="margin-top:8px;font-size:.8rem">Waiting to start workers…</div>`
+          : '');
+
+      const recentHtml = recent.length
+        ? `<div style="margin-top:10px">
+            <div class="muted" style="font-size:.72rem;margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em">Recently finished</div>
+            <ul style="margin:0;padding-left:18px;line-height:1.4;font-size:.78rem;color:var(--muted)">
+              ${recent.slice(0, 6).map(a => `
+                <li>
+                  ${statusChip(a.status)}
+                  <code>#${escapeHtml(String(a.item_id ?? ''))}</code>
+                  ${escapeHtml(a.title || '')}
+                  ${a.detail ? ` — ${escapeHtml(String(a.detail).slice(0, 80))}` : ''}
+                </li>`).join('')}
+            </ul>
+          </div>`
+        : '';
+
+      const bar = `
+        <div class="sniper-box" style="margin-bottom:12px;padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+            <div style="min-width:0;flex:1">
+              ${src ? `<div class="muted" style="font-size:.75rem;margin-bottom:4px">Source: <b style="color:var(--text)">${escapeHtml(src)}</b></div>` : ''}
+              <strong style="color:var(--text)">${escapeHtml(msg)}</strong>
+              <div class="muted" style="font-size:.78rem;margin-top:4px">
+                ${escapeHtml(stepLabel)}
+                ${job.errors ? ` · ${job.errors} error(s)` : ''}
+                ${job.removed_pickup ? ` · ${job.removed_pickup} pickup hidden` : ''}
+              </div>
+              ${total && (job.phase === 'data' || job.phase === 'images' || job.phase === 'enriching' || job.finished) ? `
+                <div style="margin-top:6px;font-size:.9rem;color:var(--text)">
+                  Progress: <b>${done}</b> / <b>${total}</b>
+                  ${job.phase === 'data' ? ' (item data)' : ''}
+                  ${job.phase === 'images' ? ' (pictures)' : ''}
+                  ${imgPending ? ` · <span class="chip">images left: ${imgPending}</span>` : ''}
+                </div>` : ''}
+              ${job.phase === 'listing' && sgwTotal != null ? `
+                <div style="margin-top:6px;font-size:.85rem;color:var(--text)">
+                  ShopGoodwill total: <b>${sgwTotal}</b>
+                  ${listed ? ` · listed so far: <b>${listed}</b>` : ''}
+                </div>` : ''}
+              ${activeHtml}
+              ${recentHtml}
+            </div>
+            ${!job.finished ? `<button type="button" id="cancelSearchJobBtn">Cancel</button>` : ''}
+          </div>
+          <div style="margin-top:10px;height:10px;background:#1e293b;border-radius:999px;overflow:hidden">
+            <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#22c55e,#16a34a);transition:width .25s"></div>
+          </div>
+          <div class="muted" style="font-size:.72rem;margin-top:6px;text-align:right">${pct}%</div>
+        </div>`;
+      // Keep progress sticky above cards by prepending into content after render
+      const host = $('searchProgressHost');
+      if (host) host.innerHTML = bar;
+      else {
+        const wrap = document.createElement('div');
+        wrap.id = 'searchProgressHost';
+        wrap.innerHTML = bar;
+        const content = $('content');
+        if (content) content.prepend(wrap);
+      }
+      $('cancelSearchJobBtn')?.addEventListener('click', async () => {
+        if (!state.searchJobId) return;
+        try {
+          await api(`/api/search/jobs/${state.searchJobId}/cancel`, { method: 'POST', body: '{}' });
+          toast('Cancel requested', 'warn');
+        } catch (e) { toast(e.message, 'err'); }
+      });
+    }
+
+    async function loadSearch() {
+      const q = ($('q')?.value || '').trim();
+      const cat = selectedCategoryId();
+      if (!q && !cat) {
+        $('resultInfo').textContent = 'Enter text and/or pick a category, then Apply';
+        $('content').innerHTML = `<div class="empty">Search any listing (not just favorites).<br/>Use text and/or Browse categories.</div>`;
+        return;
+      }
+      // Cancel previous progressive search token
+      state.searchPollToken = (state.searchPollToken || 0) + 1;
+      const pollToken = state.searchPollToken;
+      state.searchJobId = null;
+
+      $('resultInfo').textContent = 'Starting search…';
+      $('content').innerHTML = `
+        <div id="searchProgressHost"></div>
+        <div class="empty" id="searchEmptyHint">Contacting ShopGoodwill…</div>`;
+      renderSearchProgress({
+        phase: 'listing',
+        message: 'get_query_results: getting item count from ShopGoodwill…',
+        total: 0, done: 0, finished: false, percent: 5,
+      });
+
+      try {
+        const params = new URLSearchParams();
+        if (q) params.set('q', q);
+        if (cat) params.set('category_id', String(cat));
+        const low = $('lowPrice')?.value;
+        const high = $('highPrice')?.value;
+        if (low) params.set('low_price', low);
+        if (high) params.set('high_price', high);
+
+        let job = await api(`/api/search?${params}`);
+        // Legacy sync response without job_id
+        if (!job.job_id) {
+          state.items = job.items || [];
+          renderBidding();
+          const purged = job.purge_stale?.deleted_items || 0;
+          $('resultInfo').textContent =
+            `${state.items.length} results` +
+            (q ? ` for “${q}”` : '') +
+            (cat ? ` · category ${cat}` : '') +
+            ' · info+images cached · ET times' +
+            (purged ? ` · purged ${purged} old unbid` : '');
+          if (purged) toast(`Removed ${purged} closed unbid item(s) older than 30 days`, 'ok');
+          return;
+        }
+
+        state.searchJobId = job.job_id;
+        state.items = job.items || [];
+        renderBidding({ progressMode: true, keepResultInfo: true });
+        renderSearchProgress(job);
+        $('resultInfo').textContent = job.message || 'Searching…';
+
+        // Poll until finished
+        while (!job.finished && pollToken === state.searchPollToken) {
+          await sleepMs(900);
+          if (pollToken !== state.searchPollToken) return;
+          job = await api(`/api/search/jobs/${state.searchJobId}`);
+          state.items = job.items || [];
+          // Re-render cards as each item gets details/images
+          renderBidding({ progressMode: true, keepResultInfo: true });
+          renderSearchProgress(job);
+          {
+            const act = (job.active || []).filter(a => a.status === 'data');
+            const actLbl = act.length
+              ? act.map(a => a.title || ('#' + a.item_id)).slice(0, 3).join(', ')
+              : '';
+            if (job.phase === 'enriching' && job.total) {
+              $('resultInfo').textContent =
+                `Processing ${job.done || 0}/${job.total}` +
+                (actLbl ? ` · now: ${actLbl}` : '') +
+                (job.images_pending ? ` · ${job.images_pending} image job(s)` : '');
+            } else if (job.phase === 'listing') {
+              $('resultInfo').textContent = job.message || 'Getting item count…';
+            } else {
+              $('resultInfo').textContent =
+                (job.message || 'Working…') +
+                (job.total ? ` · ${job.done || 0}/${job.total}` : '');
+            }
+          }
+          if (job.db && $('dbStats')) {
+            $('dbStats').textContent =
+              `DB: ${job.db.items} items · ${job.db.orders} orders · ${job.db.categories} cats`;
+          }
+        }
+
+        if (pollToken !== state.searchPollToken) return;
+
+        const purged = job.purge_stale?.deleted_items || 0;
+        state.items = job.items || [];
+        renderBidding({ progressMode: true, keepResultInfo: true });
+        renderSearchProgress({ ...job, finished: true });
+        $('resultInfo').textContent =
+          `${state.items.length} results` +
+          (q ? ` for “${q}”` : '') +
+          (cat ? ` · category ${cat}` : '') +
+          (job.status === 'cancelled' ? ' · cancelled' : ' · info+images cached') +
+          (purged ? ` · purged ${purged} old unbid` : '');
+        if (job.status === 'error') toast(job.error || job.message || 'Search failed', 'err');
+        else if (job.status === 'cancelled') toast(job.message || 'Cancelled', 'warn');
+        else if (purged) toast(`Removed ${purged} closed unbid item(s) older than 30 days`, 'ok');
+        else if (job.message) toast(job.message, 'ok');
+      } catch (e) {
+        if (pollToken !== state.searchPollToken) return;
+        $('content').innerHTML = `<div class="empty">Search error: ${escapeHtml(e.message)}</div>`;
+        toast(e.message, 'err');
+      }
+    }
+
+    async function loadBrowse() {
+      updateBrowseControls();
+      if (!state.categories.length) {
+        try {
+          const data = await api('/api/categories?refresh=1');
+          fillCategories(data.categories || []);
+        } catch (e) {
+          toast(e.message, 'err');
+        }
+      }
+      const cat = selectedCategoryId();
+      if (!cat && !($('q')?.value || '').trim()) {
+        $('resultInfo').textContent = 'Pick a category (left), then Apply';
+        $('content').innerHTML = `<div class="empty">
+          <b>Browse by category</b> — not limited to favorites.<br/>
+          1) Choose category / subcategory on the left<br/>
+          2) Optional text + price range<br/>
+          3) Apply / Refresh<br/>
+          Results save to SQLite with pictures cached for faster reloads.<br/>
+          Unbid items closed 30+ days are auto-deleted from the local cache.
+        </div>`;
+        return;
+      }
+      await loadSearch();
+    }
+
+    async function syncOrdersFromSgw() {
+      toast('Syncing open + shipped orders from ShopGoodwill…', 'warn', 4000);
+      const r = await api('/api/orders/sync', { method: 'POST', body: '{}' });
+      toast(
+        `Synced ${r.orders || 0} orders · ${r.order_items || 0} items` +
+        ` (open ${r.open_orders || 0}, shipped ${r.shipped_orders || 0})`
+      );
+      return r;
+    }
+
+    async function loadOrders() {
+      const load = beginViewLoad('orders');
+      $('resultInfo').textContent = 'Purchase orders (won & paid on ShopGoodwill)';
+      $('content').innerHTML = `<div class="empty">Loading purchase orders…</div>`;
+      try {
+        const data = await api('/api/orders?limit=500');
+        if (!load.stillHere()) return;
+        const orders = data.orders || [];
+        $('content').innerHTML = `
+          <div class="sniper-box" style="margin-bottom:14px;max-width:960px">
+            <h3 style="margin:0 0 8px;color:var(--text)">Real purchase orders</h3>
+            <p class="hint" style="margin:0 0 8px">
+              These come from ShopGoodwill <b>Open Orders</b> + <b>Shipped Orders</b> (not favorites).
+              Click an order to see its line items on the <b>Order items</b> tab.
+            </p>
+            <div class="btn-row">
+              <button type="button" class="primary" id="syncOrdersBtn">Sync from ShopGoodwill</button>
+              <button type="button" id="refreshOrdersBtn">Refresh</button>
+              <button type="button" class="good" id="enrichOrdersBtn" title="Fetch titles/sellers/pictures from SGW item pages">Enrich missing pictures (SGW)</button>
+            </div>
+            <p class="muted" id="syncOrdersStatus" style="margin-top:8px"></p>
+            <p class="muted" id="enrichOrdersStatus" style="margin-top:4px"></p>
+            <hr class="sep" />
+            <h3 style="margin:0 0 8px;color:var(--text)">Optional: import by order number</h3>
+            <p class="hint" style="margin:0 0 6px">
+              Paste ShopGoodwill <b>order numbers</b>, one per line
+              (same as <code>https://shopgoodwill.com/shopgoodwill/order/ORDER_ID</code>).
+              Imports <b>one at a time</b> with live status and a pause between requests
+              (so we don’t hammer ShopGoodwill).
+            </p>
+            <textarea id="importOrdersText" rows="4" style="width:100%;font-family:ui-monospace,monospace;font-size:.8rem"
+              placeholder="62327036&#10;63868516&#10;60697849"></textarea>
+            <div class="btn-row" style="align-items:center;flex-wrap:wrap">
+              <button type="button" class="good" id="importOrdersBtn">Import order IDs</button>
+              <button type="button" id="importOrdersCancelBtn" style="display:none">Cancel</button>
+              <label class="muted" style="font-size:.8rem;display:flex;align-items:center;gap:6px">
+                Delay between requests
+                <select id="importOrdersDelay">
+                  <option value="5">5 s</option>
+                  <option value="7" selected>7 s</option>
+                  <option value="10">10 s</option>
+                </select>
+              </label>
+            </div>
+            <p class="muted" id="importOrdersStatus" style="margin-top:8px"></p>
+            <pre id="importOrdersLog" class="muted" style="margin:6px 0 0;max-height:160px;overflow:auto;font-size:.75rem;white-space:pre-wrap;background:var(--panel2,#0f172a);padding:8px;border-radius:6px;display:none"></pre>
+          </div>
+          ${!orders.length
+            ? `<div class="empty">No purchase orders in DB yet. Click <b>Sync from ShopGoodwill</b>.</div>`
+            : `<div style="overflow:auto">
+            <table class="data">
+              <thead><tr>
+                <th>Order #</th><th>Status</th><th>Date (ET)</th><th>Items</th>
+                <th>Subtotal</th><th>Ship</th><th>Hand</th><th>Total</th><th>Sellers</th><th>Tracking</th><th></th>
+              </tr></thead>
+              <tbody>
+                ${orders.map(o => `
+                  <tr class="clickable-order" data-order-id="${o.order_id}" style="cursor:pointer">
+                    <td><code>${o.order_id}</code>
+                      <a href="https://shopgoodwill.com/shopgoodwill/order/${o.order_id}" target="_blank" rel="noopener"
+                         class="muted" style="font-size:.7rem;margin-left:4px" onclick="event.stopPropagation()">↗</a>
+                    </td>
+                    <td><span class="chip ${o.status==='open'?'warn':o.status==='paid'?'':'good'}">${escapeHtml(o.status || '')}</span></td>
+                    <td class="est-line">${escapeHtml(o.order_date_est || o.order_date || '')}</td>
+                    <td><b>${o.item_count ?? 0}</b></td>
+                    <td>${money(o.subtotal)}</td>
+                    <td>${money(o.shipping_total)}</td>
+                    <td>${money(o.handling_total)}</td>
+                    <td><b>${money(o.total_paid)}</b></td>
+                    <td class="muted">${escapeHtml(o.seller_names || '')}</td>
+                    <td class="muted">${escapeHtml(o.tracking_numbers || '')}</td>
+                    <td onclick="event.stopPropagation()">
+                      <button type="button" class="danger delete-order-btn" data-order-id="${o.order_id}"
+                        title="Remove from local DB">Delete</button>
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`}
+        `;
+        const openN = orders.filter(o => o.status === 'open').length;
+        const shipN = orders.filter(o => o.status === 'shipped').length;
+        $('resultInfo').textContent =
+          `${data.total} purchase orders · ${openN} open · ${shipN} shipped`;
+        document.querySelectorAll('.clickable-order').forEach(tr => {
+          tr.addEventListener('click', () => {
+            state.selectedOrderId = Number(tr.dataset.orderId);
+            setView('order-items');
+          });
+        });
+        document.querySelectorAll('.delete-order-btn').forEach(btn => {
+          btn.addEventListener('click', async (ev) => {
+            ev.stopPropagation();
+            const oid = Number(btn.dataset.orderId);
+            if (!oid) return;
+            if (!confirm(`Delete order #${oid} from the local database?\\n(This does not cancel anything on ShopGoodwill.)`)) return;
+            try {
+              btn.disabled = true;
+              await api(`/api/orders/${oid}`, { method: 'DELETE' });
+              toast(`Deleted order #${oid}`, 'ok');
+              if (state.selectedOrderId === oid) state.selectedOrderId = null;
+              await loadOrders();
+              await loadHealth();
+            } catch (e) {
+              toast(e.message, 'err');
+              btn.disabled = false;
+            }
+          });
+        });
+        $('syncOrdersBtn')?.addEventListener('click', async () => {
+          try {
+            $('syncOrdersStatus').textContent = 'Syncing…';
+            const r = await syncOrdersFromSgw();
+            $('syncOrdersStatus').textContent =
+              `Done: ${r.orders} orders, ${r.order_items} items`;
+            await loadOrders();
+            await loadHealth();
+          } catch (e) {
+            $('syncOrdersStatus').textContent = e.message;
+            toast(e.message, 'err');
+          }
+        });
+        $('refreshOrdersBtn')?.addEventListener('click', () => loadOrders());
+        $('enrichOrdersBtn')?.addEventListener('click', async () => {
+          const btn = $('enrichOrdersBtn');
+          const st = $('enrichOrdersStatus');
+          if (btn) btn.disabled = true;
+          if (st) st.textContent = 'Enriching up to 25 items from ShopGoodwill (paced ~1.5s/request)…';
+          try {
+            const r = await api('/api/orders/enrich-sgw', {
+              method: 'POST',
+              body: JSON.stringify({ limit: 25, delay_sec: 0, missing_image_only: true }),
+            });
+            const msg = r.message || `Enriched ${r.enriched || 0}`;
+            if (st) st.textContent = msg + ' — click again for next batch, or run enrich_order_items.py for all.';
+            toast(msg, r.errors ? 'warn' : 'ok');
+            await loadOrders();
+            await loadHealth();
+          } catch (e) {
+            if (st) st.textContent = e.message;
+            toast(e.message, 'err');
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+        $('importOrdersBtn')?.addEventListener('click', () => runOrderIdImport());
+        $('importOrdersCancelBtn')?.addEventListener('click', () => {
+          state.importCancel = true;
+          const st = $('importOrdersStatus');
+          if (st) st.textContent = (st.textContent || '') + ' — cancel requested…';
+        });
+      } catch (e) {
+        $('content').innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function parseOrderIdsFromText(text) {
+      const ids = [];
+      const seen = new Set();
+      for (const line of String(text || '').split(/\r?\n/)) {
+        const t = line.trim();
+        if (!t || t.startsWith('#')) continue;
+        const first = t.split(/[,\s]/)[0];
+        const n = parseInt(first, 10);
+        if (Number.isFinite(n) && n > 0 && !seen.has(n)) {
+          seen.add(n);
+          ids.push(n);
+        }
+      }
+      return ids;
+    }
+
+    function sleepMs(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function runOrderIdImport() {
+      if (state.importRunning) return toast('Import already running', 'warn');
+      const text = $('importOrdersText')?.value || '';
+      const ids = parseOrderIdsFromText(text);
+      if (!ids.length) return toast('Paste order IDs first', 'warn');
+
+      const delaySec = Math.max(0, Number($('importOrdersDelay')?.value || 7));
+      const delayMs = Math.round(delaySec * 1000);
+      const btn = $('importOrdersBtn');
+      const cancelBtn = $('importOrdersCancelBtn');
+      const statusEl = $('importOrdersStatus');
+      const logEl = $('importOrdersLog');
+
+      state.importRunning = true;
+      state.importCancel = false;
+      if (btn) btn.disabled = true;
+      if (cancelBtn) cancelBtn.style.display = '';
+      if (logEl) {
+        logEl.style.display = '';
+        logEl.textContent = '';
+      }
+
+      const ok = [];
+      const fail = [];
+      const appendLog = (line) => {
+        if (!logEl) return;
+        logEl.textContent += (logEl.textContent ? '\n' : '') + line;
+        logEl.scrollTop = logEl.scrollHeight;
+      };
+
+      const setStatus = (msg) => {
+        if (statusEl) statusEl.textContent = msg;
+      };
+
+      setStatus(`Starting import of ${ids.length} order(s)… (${delaySec}s between requests)`);
+      appendLog(`Queued ${ids.length} order ID(s): ${ids.join(', ')}`);
+
+      try {
+        for (let i = 0; i < ids.length; i++) {
+          if (state.importCancel) {
+            appendLog('Cancelled by user.');
+            setStatus(`Cancelled after ${ok.length} imported, ${fail.length} failed (${i}/${ids.length} attempted).`);
+            toast('Import cancelled', 'warn');
+            break;
+          }
+
+          const oid = ids[i];
+          const n = i + 1;
+          setStatus(`Importing ${n} of ${ids.length}: order #${oid}…`);
+          appendLog(`[${n}/${ids.length}] Fetching order #${oid}…`);
+
+          try {
+            const r = await api('/api/orders/import', {
+              method: 'POST',
+              body: JSON.stringify({ order_ids: [oid] }),
+            });
+            if ((r.imported || 0) > 0 && !(r.missing_order_ids || []).length) {
+              const detail = (r.orders_detail && r.orders_detail[0]) || {};
+              const title = (detail.titles && detail.titles[0]) || '';
+              const total = detail.total_paid != null ? ` · $${Number(detail.total_paid).toFixed(2)}` : '';
+              const seller = detail.seller_names ? ` · ${detail.seller_names}` : '';
+              const line = `  ✓ #${oid}${title ? ` — ${title}` : ''}${total}${seller}`;
+              appendLog(line);
+              ok.push(oid);
+              setStatus(`Imported ${n} of ${ids.length}: #${oid} OK (${ok.length} ok, ${fail.length} failed)`);
+            } else {
+              const why = (r.message || 'not found').replace(/\s+/g, ' ').trim();
+              appendLog(`  ✗ #${oid} — ${why}`);
+              fail.push(oid);
+              setStatus(`Importing ${n} of ${ids.length}: #${oid} failed (${ok.length} ok, ${fail.length} failed)`);
+            }
+          } catch (e) {
+            appendLog(`  ✗ #${oid} — ${e.message || e}`);
+            fail.push(oid);
+            setStatus(`Importing ${n} of ${ids.length}: #${oid} error (${ok.length} ok, ${fail.length} failed)`);
+          }
+
+          // Pause between requests (not after the last one)
+          // (Don't reload the Orders table mid-run — it re-renders this panel.)
+          if (i < ids.length - 1 && !state.importCancel && delayMs > 0) {
+            for (let left = delaySec; left > 0; left--) {
+              if (state.importCancel) break;
+              setStatus(
+                `Imported ${ok.length} ok / ${fail.length} failed · ` +
+                `waiting ${left}s before next (${n}/${ids.length} done)…`
+              );
+              await sleepMs(1000);
+            }
+          }
+        }
+
+        if (!state.importCancel) {
+          const summary =
+            `Done: ${ok.length} imported, ${fail.length} failed` +
+            (fail.length ? ` (failed: ${fail.join(', ')})` : '') +
+            ` of ${ids.length}.`;
+          setStatus(summary);
+          appendLog(summary);
+          toast(summary, fail.length ? 'warn' : 'ok');
+        }
+
+        try {
+          await loadOrders();
+          await loadHealth();
+        } catch {}
+      } finally {
+        state.importRunning = false;
+        state.importCancel = false;
+        if (btn) btn.disabled = false;
+        if (cancelBtn) cancelBtn.style.display = 'none';
+      }
+    }
+
+    let _camStream = null;
+
+    function closeOrderItemCamera() {
+      const modal = $('camModal');
+      if (modal) modal.classList.remove('open');
+      if (_camStream) {
+        _camStream.getTracks().forEach(t => t.stop());
+        _camStream = null;
+      }
+      const v = $('camVideo');
+      if (v) v.srcObject = null;
+    }
+
+    async function openOrderItemCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        $('oiImgCamFile')?.click();
+        return;
+      }
+      try {
+        _camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        const v = $('camVideo');
+        if (v) {
+          v.srcObject = _camStream;
+          await v.play().catch(() => {});
+        }
+        $('camModal')?.classList.add('open');
+      } catch (_) {
+        $('oiImgCamFile')?.click();
+      }
+    }
+
+    async function captureOrderItemPhoto() {
+      const v = $('camVideo');
+      if (!v || !v.videoWidth) return toast('Camera not ready', 'warn');
+      const canvas = document.createElement('canvas');
+      canvas.width = v.videoWidth;
+      canvas.height = v.videoHeight;
+      canvas.getContext('2d').drawImage(v, 0, 0);
+      closeOrderItemCamera();
+      canvas.toBlob(async (blob) => {
+        if (!blob) return toast('Could not capture photo', 'err');
+        const file = new File([blob], 'camera.jpg', { type: 'image/jpeg' });
+        await searchPurchasedByImageFile(file);
+      }, 'image/jpeg', 0.92);
+    }
+
+    function renderPurchasedImageMatches(data) {
+      const host = $('oiImgMatches');
+      const status = $('oiImgSearchStatus');
+      if (status) status.textContent = data.message || '';
+      if (!host) return;
+      const matches = data.matches || [];
+      if (!matches.length) {
+        host.innerHTML = `<div class="empty" style="padding:16px">No similar purchased items found. Try a closer photo, or enrich order pictures first.</div>`;
+        return;
+      }
+      host.innerHTML = `
+        <div class="oi-img-matches">
+          ${matches.map(m => {
+            const img = m.image_url && !String(m.image_url).startsWith('sgw:') ? m.image_url : '';
+            const pct = m.percent != null ? m.percent : Math.round((m.score || 0) * 100);
+            return `<div class="oi-img-match open-item-page" data-id="${m.item_id}" data-title="${escapeHtml(m.title || '')}" title="Open item page">
+              ${img ? `<img src="${escapeHtml(img)}" alt="" />` : `<div style="height:120px;display:grid;place-items:center;color:var(--muted)">no photo</div>`}
+              <div class="body">
+                <div class="pct">${pct}% match</div>
+                <div style="font-weight:600;margin-top:2px">${escapeHtml(m.title || '')}</div>
+                <div class="muted">#${m.item_id}${m.order_id ? ` · order ${m.order_id}` : ''}</div>
+                <div class="muted">${escapeHtml(m.seller_name || '')}</div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`;
+      host.querySelectorAll('.open-item-page').forEach(el => {
+        el.addEventListener('click', () => openItemDetail(el.dataset.id, el.dataset.title));
+      });
+    }
+
+    function loadImageElement(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Could not read that picture'));
+        img.src = src;
+      });
+    }
+    async function fileToJpegFile(file) {
+      if (!file) return file;
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await loadImageElement(url);
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error('Invalid image');
+        const maxSide = 1600;
+        const scale = Math.min(1, maxSide / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+        if (!blob) return file;
+        const base = String(file.name || 'photo').replace(/\.[^.]+$/, '');
+        return new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
+      } catch (_) {
+        // Chrome/Windows can't draw HEIC — send original bytes; server decodes HEIC.
+        return file;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    async function searchPurchasedByImageFile(file) {
+      if (!file) return;
+      const status = $('oiImgSearchStatus');
+      if (status) status.textContent = 'CLIP compare (first run downloads the model and indexes photos)…';
+      if ($('oiImgMatches')) $('oiImgMatches').innerHTML = `<div class="empty" style="padding:16px">Comparing to order photos…</div>`;
+      try {
+        const jpeg = await fileToJpegFile(file);
+        const fd = new FormData();
+        fd.append('image', jpeg, jpeg.name || 'photo.jpg');
+        fd.append('limit', '24');
+        const data = await apiForm('/api/order-items/search-image', fd);
+        renderPurchasedImageMatches(data);
+        toast(data.message || `${(data.matches || []).length} match(es)`);
+      } catch (e) {
+        if (status) status.textContent = '';
+        if ($('oiImgMatches')) $('oiImgMatches').innerHTML = '';
+        toast(e.message, 'err');
+      }
+    }
+
+    async function loadOrderItems() {
+      const load = beginViewLoad('order-items');
+      const oid = state.selectedOrderId;
+      $('resultInfo').textContent = oid
+        ? `Items in order #${oid}`
+        : 'All purchased line items';
+      $('content').innerHTML = `<div class="empty">Loading order items…</div>`;
+      try {
+        const params = new URLSearchParams({ limit: '1000' });
+        if (oid) params.set('order_id', String(oid));
+        const q = ($('q')?.value || '').trim();
+        if (q) params.set('q', q);
+        const catFilter = (state.orderCatFilter || '').trim();
+        const subFilter = (state.orderSubCatFilter || '').trim();
+        if (catFilter) params.set('category', catFilter);
+        if (subFilter) params.set('sub_category', subFilter);
+
+        let catOpts = { categories: [], sub_categories: [] };
+        try {
+          catOpts = await api('/api/order-items/category-options');
+        } catch (_) { /* ignore */ }
+        if (!load.stillHere()) return;
+
+        const data = await api(`/api/order-items?${params}`);
+        if (!load.stillHere()) return;
+        const items = data.items || [];
+        // Seed list cache so the item page has title/seller/price immediately
+        state.items = items.map(it => ({
+          item_id: it.item_id,
+          title: it.title || '',
+          seller: it.seller_name || '',
+          seller_name: it.seller_name || '',
+          current_price: it.price,
+          shipping_cost: it.shipping_cost,
+          handling_cost: it.handling_cost,
+          fees_total: (Number(it.shipping_cost) || 0) + (Number(it.handling_cost) || 0),
+          total_est: it.line_total,
+          image_url: (it.image_url && !String(it.image_url).startsWith('sgw:')) ? it.image_url : '',
+          url: it.url || (it.item_id ? `https://shopgoodwill.com/item/${it.item_id}` : ''),
+          category_name: it.category || it.sub_category || '',
+          ended: true,
+          source: 'order',
+        }));
+        const catList = (catOpts.categories || []).map(c =>
+          `<option value="${escapeHtml(c)}"></option>`).join('');
+        const subList = (catOpts.sub_categories || []).map(c =>
+          `<option value="${escapeHtml(c)}"></option>`).join('');
+
+        $('content').innerHTML = `
+          <div class="group-head" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+            <strong>${oid ? `Order #${oid}` : 'All order line items'}</strong>
+            ${oid ? `<button type="button" id="clearOrderFilterBtn">Show all items</button>` : ''}
+            <button type="button" class="primary" id="syncOrdersBtn2">Sync from ShopGoodwill</button>
+            <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:.8rem">
+              Category
+              <input type="text" id="orderCatFilter" list="oiCatOptions" value="${escapeHtml(catFilter)}"
+                placeholder="filter…" style="width:120px;padding:6px 8px" />
+            </label>
+            <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:.8rem">
+              Sub-category
+              <input type="text" id="orderSubCatFilter" list="oiSubCatOptions" value="${escapeHtml(subFilter)}"
+                placeholder="filter…" style="width:120px;padding:6px 8px" />
+            </label>
+            <button type="button" id="applyOrderCatFilterBtn">Filter</button>
+            <button type="button" id="clearOrderCatFilterBtn">Clear cats</button>
+            <button type="button" class="good" id="oiImgCamBtn" title="Photograph the real item and match it to order pictures">Camera search</button>
+            <button type="button" id="oiImgFileBtn" title="Upload a photo of the real item">Upload photo</button>
+            <input type="file" id="oiImgFile" accept="image/*,.heic,.heif,image/heic,image/heif" style="display:none" />
+            <input type="file" id="oiImgCamFile" accept="image/*,.heic,.heif,image/heic,image/heif" capture="environment" style="display:none" />
+            <span class="muted">${items.length} lines · set category text per row · click item or photo for detail page</span>
+          </div>
+          <div id="oiImgSearchStatus" class="muted" style="margin:0 0 8px"></div>
+          <div id="oiImgMatches"></div>
+          <datalist id="oiCatOptions">${catList}</datalist>
+          <datalist id="oiSubCatOptions">${subList}</datalist>
+          ${!items.length
+            ? `<div class="empty">No order items yet. Go to <b>Orders</b> and click <b>Sync from ShopGoodwill</b>.</div>`
+            : `<div style="overflow:auto">
+            <table class="data">
+              <thead><tr>
+                <th></th><th>Order #</th><th>Item</th><th>Title</th><th>Seller</th>
+                <th>Category</th><th>Sub-category</th>
+                <th>Qty</th><th>Price</th><th>Ship</th><th>Hand</th><th>Line total</th>
+                <th>Status</th><th>Tracking</th><th>Date (ET)</th>
+              </tr></thead>
+              <tbody>
+                ${items.map(it => {
+                  const rawImg = it.image_url || '';
+                  const img = (rawImg && !String(rawImg).startsWith('sgw:')) ? rawImg : '';
+                  return `<tr data-order-id="${it.order_id}" data-item-id="${it.item_id}">
+                    <td>${img
+                      ? `<img class="list-thumb open-gallery" src="${escapeHtml(img)}"
+                          data-id="${it.item_id}" data-title="${escapeHtml(it.title||'')}"
+                          alt="" title="Open item page" />`
+                      : '—'}</td>
+                    <td><code class="goto-order" data-order-id="${it.order_id}" style="cursor:pointer;color:#93c5fd">${it.order_id}</code></td>
+                    <td>
+                      <code class="open-item-page" data-id="${it.item_id}" data-title="${escapeHtml(it.title||'')}"
+                        style="cursor:pointer;color:#93c5fd" title="Open item page">${it.item_id}</code>
+                      ${it.url ? `<div><a href="${escapeHtml(it.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">SGW</a></div>` : ''}
+                    </td>
+                    <td class="open-item-page" data-id="${it.item_id}" data-title="${escapeHtml(it.title||'')}"
+                      style="cursor:pointer" title="Open item page">${escapeHtml(it.title || '')}</td>
+                    <td class="muted">${escapeHtml(it.seller_name || '')}</td>
+                    <td>
+                      <input type="text" class="oi-category" list="oiCatOptions"
+                        data-order-id="${it.order_id}" data-item-id="${it.item_id}"
+                        value="${escapeHtml(it.category || '')}"
+                        placeholder="Category" style="width:110px;padding:5px 7px;font-size:.8rem" />
+                    </td>
+                    <td>
+                      <input type="text" class="oi-sub-category" list="oiSubCatOptions"
+                        data-order-id="${it.order_id}" data-item-id="${it.item_id}"
+                        value="${escapeHtml(it.sub_category || '')}"
+                        placeholder="Sub-category" style="width:110px;padding:5px 7px;font-size:.8rem" />
+                    </td>
+                    <td>${it.quantity ?? 1}</td>
+                    <td>${money(it.price)}</td>
+                    <td>${money(it.shipping_cost)}</td>
+                    <td>${money(it.handling_cost)}</td>
+                    <td><b>${money(it.line_total)}</b></td>
+                    <td><span class="chip">${escapeHtml(it.status || '')}</span></td>
+                    <td class="muted">${escapeHtml(it.tracking_number || '')}</td>
+                    <td class="est-line">${escapeHtml(it.order_date_est || it.order_date || '')}</td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>`}
+        `;
+        $('resultInfo').textContent =
+          `${data.total} purchased items` + (oid ? ` in order #${oid}` : '') +
+          (catFilter || subFilter ? ` · filtered` : '');
+        wireItemActions($('content'));
+        wireOrderItemCategoryEditors($('content'));
+        $('clearOrderFilterBtn')?.addEventListener('click', () => {
+          state.selectedOrderId = null;
+          loadOrderItems();
+        });
+        $('applyOrderCatFilterBtn')?.addEventListener('click', () => {
+          state.orderCatFilter = $('orderCatFilter')?.value || '';
+          state.orderSubCatFilter = $('orderSubCatFilter')?.value || '';
+          loadOrderItems();
+        });
+        $('clearOrderCatFilterBtn')?.addEventListener('click', () => {
+          state.orderCatFilter = '';
+          state.orderSubCatFilter = '';
+          loadOrderItems();
+        });
+        ['orderCatFilter', 'orderSubCatFilter'].forEach(id => {
+          $(id)?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              state.orderCatFilter = $('orderCatFilter')?.value || '';
+              state.orderSubCatFilter = $('orderSubCatFilter')?.value || '';
+              loadOrderItems();
+            }
+          });
+        });
+        $('syncOrdersBtn2')?.addEventListener('click', async () => {
+          try {
+            await syncOrdersFromSgw();
+            await loadOrderItems();
+            await loadHealth();
+          } catch (e) { toast(e.message, 'err'); }
+        });
+        document.querySelectorAll('.goto-order').forEach(el => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.selectedOrderId = Number(el.dataset.orderId);
+            loadOrderItems();
+          });
+        });
+        document.querySelectorAll('.open-item-page').forEach(el => {
+          el.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const id = el.dataset.id;
+            if (id) openItemDetail(id, el.dataset.title);
+          });
+        });
+        $('oiImgFileBtn')?.addEventListener('click', () => $('oiImgFile')?.click());
+        $('oiImgFile')?.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (f) searchPurchasedByImageFile(f);
+          e.target.value = '';
+        });
+        $('oiImgCamFile')?.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (f) searchPurchasedByImageFile(f);
+          e.target.value = '';
+        });
+        $('oiImgCamBtn')?.addEventListener('click', () => openOrderItemCamera());
+      } catch (e) {
+        $('content').innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function wireOrderItemCategoryEditors(root) {
+      if (!root) return;
+      const save = async (inp) => {
+        const orderId = Number(inp.dataset.orderId);
+        const itemId = Number(inp.dataset.itemId);
+        if (!orderId || !itemId) return;
+        const row = inp.closest('tr');
+        const catEl = row?.querySelector('.oi-category');
+        const subEl = row?.querySelector('.oi-sub-category');
+        const category = catEl?.value ?? '';
+        const sub_category = subEl?.value ?? '';
+        // Skip if unchanged from last saved snapshot
+        const key = `${orderId}:${itemId}`;
+        const prev = state._oiCatSaved?.[key];
+        if (prev && prev.category === category && prev.sub_category === sub_category) return;
+        try {
+          const r = await api('/api/order-items/categories', {
+            method: 'POST',
+            body: JSON.stringify({ order_id: orderId, item_id: itemId, category, sub_category }),
           });
           if (!state._oiCatSaved) state._oiCatSaved = {};
           state._oiCatSaved[key] = { category, sub_category };

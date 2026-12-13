@@ -1,4 +1,301 @@
-[... earlier output omitted: 298 lines, 9207 characters dropped from the start ...]
+"""
+ShopGoodwill review / bidding UI (Flask).
+
+  py -3.12 app.py
+  start.bat
+
+Listens on 0.0.0.0:5056 by default (see config.py / .env).
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from flask import Flask, abort, jsonify, request, send_file, send_from_directory
+
+from config import (
+    DISPLAY_TZ,
+    HOST,
+    LEGACY_CONFIG,
+    PORT,
+    SGW_SHIP_ZIP,
+    STATIC_DIR,
+    delete_saved_query,
+    ensure_data_dir,
+    ensure_images_dir,
+    get_morning_query_checklist,
+    get_saved_queries,
+    set_morning_query_checklist,
+    set_saved_query,
+)
+from db import (
+    db_stats,
+    ensure_schema,
+    list_items_db,
+    list_order_item_category_options,
+    list_order_items_db,
+    list_purchase_orders_db,
+    order_reports_db,
+    set_item_dont_care,
+    set_order_item_categories,
+)
+from image_search import search_purchased_items_by_image
+from images import resolve_media_file
+from sgw_service import (
+    backfill_missing_order_sellers,
+    cancel_search_job,
+    client_status,
+    delete_imported_order,
+    enrich_order_items_from_sgw,
+    fetch_item_gallery,
+    format_est,
+    get_bidding_enrich_job,
+    get_categories,
+    get_item,
+    get_search_job,
+    import_orders_by_ids,
+    list_all_saved_queries,
+    list_bidding_items,
+    list_cached_items,
+    list_dont_care_items,
+    list_favorites,
+    delete_items_safe,
+    place_bid_now,
+    process_item_first_time,
+    purge_stale_unbid_items,
+    refresh_items_live,
+    resolve_saved_query,
+    schedule_bid,
+    search_listings,
+    set_max_bid_note,
+    sniper_settings,
+    start_bidding_enrich_job,
+    start_search_job,
+    sync_open_favorites_to_bidding,
+    sync_purchase_orders,
+)
+
+app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
+
+
+@app.get("/")
+def index():
+    return send_from_directory(STATIC_DIR, "index.html")
+
+
+@app.get("/api/health")
+def health():
+    ensure_data_dir()
+    ensure_schema()
+    st = client_status()
+    now_et = datetime.now(ZoneInfo(DISPLAY_TZ))
+    stats = db_stats()
+    return jsonify(
+        {
+            "ok": True,
+            "service": "shopgoodwill",
+            "auth": st,
+            "db": stats,
+            "ship_zip": SGW_SHIP_ZIP,
+            "server_time_utc": datetime.now(timezone.utc).isoformat(),
+            "server_time_est": format_est(datetime.now(timezone.utc)),
+            "clock_et": now_et.strftime("%Y-%m-%d %I:%M:%S %p %Z"),
+        }
+    )
+
+
+@app.get("/api/bidding")
+def api_bidding():
+    """
+    Bidding tab: open favorites + active bidded items.
+    type=close still returns closed favorites only (legacy Closed favorites tab).
+    """
+    fav_type = (request.args.get("type") or "open").strip().lower()
+    if fav_type not in ("open", "close", "all"):
+        fav_type = "open"
+    try:
+        if fav_type == "open":
+            items = list_bidding_items(enrich_fees=False, enrich_images=False)
+            fav_n = sum(1 for i in items if i.get("is_favorite"))
+            bid_n = sum(
+                1
+                for i in items
+                if i.get("max_bid") is not None or i.get("max_total") is not None
+            )
+            enrich = (request.args.get("enrich") or "1").lower() not in (
+                "0",
+                "false",
+                "no",
+            )
+            enrich_job = None
+            if enrich and items:
+                enrich_job = start_bidding_enrich_job(items)
+            return jsonify(
+                {
+                    "ok": True,
+                    "type": "open",
+                    "mode": "favorites_and_bids",
+                    "count": len(items),
+                    "favorites_count": fav_n,
+                    "bidded_count": bid_n,
+                    "items": items,
+                    "enrich_job_id": (enrich_job or {}).get("job_id"),
+                    "enrich_status": (enrich_job or {}).get("status"),
+                    "display_tz": DISPLAY_TZ,
+                    "display_tz_label": "Eastern Time (ET)",
+                    "sniper": sniper_settings(),
+                    "fetched_at_est": format_est(datetime.now(timezone.utc)),
+                    "db": db_stats(),
+                }
+            )
+        items = list_favorites(fav_type)
+        return jsonify(
+            {
+                "ok": True,
+                "type": fav_type,
+                "count": len(items),
+                "items": items,
+                "display_tz": DISPLAY_TZ,
+                "display_tz_label": "Eastern Time (ET)",
+                "sniper": sniper_settings(),
+                "fetched_at_est": format_est(datetime.now(timezone.utc)),
+                "db": db_stats(),
+            }
+        )
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e), "items": []}), 401
+
+
+@app.get("/api/bidding/enrich/<job_id>")
+def api_bidding_enrich_job(job_id: str):
+    job = get_bidding_enrich_job(job_id)
+    if not job:
+        return jsonify({"ok": False, "error": "unknown job", "job_id": job_id}), 404
+    return jsonify(job)
+
+
+@app.get("/api/cached")
+def api_cached():
+    """
+    Open items / Closed items from local SQLite (browse/search cache).
+    status=open|closed
+    Won purchases (order_items) are excluded.
+    """
+    status = (request.args.get("status") or "open").strip().lower()
+    if status not in ("open", "closed"):
+        status = "open"
+    q = (request.args.get("q") or "").strip()
+    cat = request.args.get("category_id")
+    category_id = None
+    if cat not in (None, ""):
+        try:
+            category_id = int(cat)
+        except (TypeError, ValueError):
+            return jsonify({"error": "invalid category_id"}), 400
+    limit = min(int(request.args.get("limit") or 300), 500)
+    offset = max(int(request.args.get("offset") or 0), 0)
+    try:
+        items, total = list_cached_items(
+            status=status,
+            q=q,
+            category_id=category_id,
+            limit=limit,
+            offset=offset,
+        )
+        return jsonify(
+            {
+                "ok": True,
+                "status": status,
+                "count": len(items),
+                "total": total,
+                "items": items,
+                "display_tz": DISPLAY_TZ,
+                "fetched_at_est": format_est(datetime.now(timezone.utc)),
+                "db": db_stats(),
+            }
+        )
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e), "items": []}), 400
+
+
+@app.get("/api/items/<int:item_id>")
+def api_item(item_id: int):
+    try:
+        return jsonify({"ok": True, "item": get_item(item_id)})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+
+
+@app.post("/api/items/refresh-live")
+def api_items_refresh_live():
+    """
+    Live-refresh via shopgoodwill.get_item_bid_info (ShowBidModal) — faster
+    than full item detail. Updates price / end time / seller; non-NG shipping
+    uses get_item_shipping_estimate(id, SGW_SHIP_ZIP).
+    Body: { "item_ids": [123, 456], "max": 40, "estimate_shipping": false }
+    Caller should pass ids soonest-ending first.
+    """
+    data = request.get_json(force=True, silent=True) or {}
+    raw_ids = data.get("item_ids") or data.get("ids") or []
+    ids: list[int] = []
+    for x in raw_ids:
+        try:
+            ids.append(int(x))
+        except (TypeError, ValueError):
+            continue
+    # de-dupe preserve order (soonest first from client)
+    seen: set[int] = set()
+    uniq: list[int] = []
+    for i in ids:
+        if i not in seen:
+            seen.add(i)
+            uniq.append(i)
+    try:
+        max_n = int(data.get("max") or 40)
+    except (TypeError, ValueError):
+        max_n = 40
+    max_n = max(1, min(max_n, 50))
+    uniq = uniq[:max_n]
+    est_ship = data.get("estimate_shipping")
+    if est_ship is None:
+        estimate_shipping = True
+    else:
+        estimate_shipping = str(est_ship).lower() not in ("0", "false", "no")
+    if not uniq:
+        return jsonify({"ok": True, "items": [], "count": 0})
+    try:
+        items = refresh_items_live(
+            uniq, estimate_shipping=estimate_shipping, download_images=False
+        )
+        return jsonify(
+            {
+                "ok": True,
+                "count": len(items),
+                "items": items,
+                "ship_zip": SGW_SHIP_ZIP,
+                "fetched_at_est": format_est(datetime.now(timezone.utc)),
+                "db": db_stats(),
+            }
+        )
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e), "items": []}), 400
+
+
+@app.get("/api/items/<int:item_id>/images")
+def api_item_images(item_id: int):
+    try:
+        download = request.args.get("download", "1") not in ("0", "false", "no")
+        gal = fetch_item_gallery(item_id, download=download)
+        return jsonify(
+            {
+                "ok": True,
+                "item_id": item_id,
+                "thumbnails": gal.get("thumbnails") or [],
+                "images": gal.get("images") or [],
+                "image_url": gal.get("image_url") or "",
+                "image_count": gal.get("image_count") or 0,
+                "local": bool(gal.get("local")),
             }
         )
     except Exception as e:
