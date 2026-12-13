@@ -49,7 +49,6 @@ python app.py
 
 Then open **http://127.0.0.1:5056** (or the port you chose).
 
-On Windows you can also double-click `start.bat`, which installs dependencies, runs setup on the first launch, and starts the app.
 
 If the app is started before setup has been run, it prints a reminder to run `python configure.py` (and offers to run it when started from a terminal).
 
@@ -115,7 +114,6 @@ shopgoodwill-app/
 ├── import_old_xlsx.py          Import orders from a legacy spreadsheet
 ├── delete_unwon_items.py       Remove cached items you did not win
 ├── _*.py                       Optional diagnostic/maintenance scripts
-├── *.bat                       Windows launchers
 ├── static/index.html           Web UI
 ├── requirements.txt
 ├── .env.example                Documented settings template
@@ -127,9 +125,9 @@ Runtime data (`.env`, `data/`, photos, the SQLite file) is git-ignored.
 ## Usage Tips
 
 - **Sniper daemon**: the UI schedules max bids on favorites; to actually bid near the end, run `python bid_sniper.py` inside `shopgoodwill-scripts-main/`.
-- **Morning run**: tick queries in the Saved queries tab, then run `morning_saved_queries.bat` or `python morning_saved_queries.py`. On Windows it can be scheduled with Task Scheduler.
-- **Refresh cache**: `refresh_cached_items.bat` offers a menu for refreshing cached items.
-- **LAN access**: choose to allow other devices during setup, and on Windows run `open_firewall_5056.bat` once as Administrator if needed. The UI has no login of its own, so only expose it on a trusted network.
+- **Morning run**: tick queries in the Saved queries tab, then run `python morning_saved_queries.py`. On Windows it can be scheduled with Task Scheduler.
+- **Refresh cache**: `python refresh_cached_items.py` refreshes cached items (see --help for options).
+- **LAN access**: choose to allow other devices during setup, and allow the port through your firewall if needed. The UI has no login of its own, so only expose it on a trusted network.
 - **Photos** are stored under the images folder, one subfolder per item ID, and served by the app.
 
 ## Security and Privacy

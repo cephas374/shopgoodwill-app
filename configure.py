@@ -241,7 +241,7 @@ def main() -> int:
 
     write_env(ENV_FILE, new, old_lines)
     print(f"Saved {ENV_FILE}")
-    print("\nStart the app with:  python app.py   (Windows: start.bat)")
+    print("\nStart the app with:  python app.py")
     print(f"Then open:           http://127.0.0.1:{new['SHOPGOODWILL_PORT']}")
     return 0
 

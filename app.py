@@ -1,8 +1,7 @@
 """
 ShopGoodwill review / bidding UI (Flask).
 
-  py -3.12 app.py
-  start.bat
+  python app.py
 
 Listens on 0.0.0.0:5056 by default (see config.py / .env).
 """
