@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 
 from config import (
+    LOCAL_STORES,
     DISPLAY_TZ,
     HOST,
     LEGACY_CONFIG,
@@ -99,6 +100,7 @@ def health():
             "auth": st,
             "db": stats,
             "ship_zip": SGW_SHIP_ZIP,
+            "local_stores": LOCAL_STORES,
             "server_time_utc": datetime.now(timezone.utc).isoformat(),
             "server_time_est": format_est(datetime.now(timezone.utc)),
             "clock_et": now_et.strftime("%Y-%m-%d %I:%M:%S %p %Z"),
@@ -232,7 +234,7 @@ def api_item(item_id: int):
 def api_items_refresh_live():
     """
     Live-refresh via shopgoodwill.get_item_bid_info (ShowBidModal) — faster
-    than full item detail. Updates price / end time / seller; non-NG shipping
+    than full item detail. Updates price / end time / seller; other sellers' shipping
     uses get_item_shipping_estimate(id, SGW_SHIP_ZIP).
     Body: { "item_ids": [123, 456], "max": 40, "estimate_shipping": false }
     Caller should pass ids soonest-ending first.
@@ -603,7 +605,7 @@ def api_saved_queries_list():
                     "category_label": q.get("category_label")
                     or q.get("selectedCategoryIds")
                     or "All",
-                    "seller_label": q.get("seller_label") or "non-GA",
+                    "seller_label": q.get("seller_label") or "other",
                     "lowPrice": q.get("lowPrice"),
                     "highPrice": q.get("highPrice"),
                     "pageSize": q.get("pageSize") or 40,
@@ -1135,7 +1137,6 @@ def api_orders_enrich_sgw():
             limit=limit,
             delay_sec=delay,
             download=True,
-            use_homework_fallback=True,
         )
         result["db"] = db_stats()
         return jsonify(result)

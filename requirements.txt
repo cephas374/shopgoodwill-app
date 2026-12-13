@@ -9,3 +9,5 @@ pillow-heif>=0.16
 sentence-transformers>=3.0
 numpy>=1.24
 opencv-python-headless>=4.8
+pandas>=2.0
+openpyxl>=3.1

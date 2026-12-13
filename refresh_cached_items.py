@@ -2,7 +2,7 @@
 Re-fetch all cached catalog items from ShopGoodwill and update SQLite.
 
 Fixes bad/missing cached fields: price, end time, seller, shipping
-(using get_item_shipping_estimate for non–North Georgia to your ZIP (SHOPGOODWILL_ZIP)),
+(using get_item_shipping_estimate for other sellers to your ZIP (SHOPGOODWILL_ZIP)),
 handling, and pictures.
 
 Usage (from Shopgoodwill folder):

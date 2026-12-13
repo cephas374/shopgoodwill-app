@@ -38,11 +38,6 @@ def main():
         help="Re-check all order items, not only missing images",
     )
     ap.add_argument("--no-download", action="store_true", help="Skip saving pictures to disk")
-    ap.add_argument(
-        "--no-homework",
-        action="store_true",
-        help="Do not fall back to SQL Server archive.SGW_Pictures / local folders",
-    )
     args = ap.parse_args()
 
     log_path = ROOT / "data" / "enrich_order_items_log.jsonl"
@@ -74,7 +69,6 @@ def main():
         limit=args.limit,
         delay_sec=args.delay,
         download=not args.no_download,
-        use_homework_fallback=not args.no_homework,
         progress_cb=progress,
     )
     # trim huge items list for summary file

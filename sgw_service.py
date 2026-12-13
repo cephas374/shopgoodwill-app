@@ -15,8 +15,9 @@ from config import (
     DISPLAY_TZ,
     ITEM_PIPELINE_CONCURRENCY,
     ITEM_PIPELINE_STAGGER_SEC,
-    NORTH_GEORGIA_SELLER_ID,
-    NORTH_GEORGIA_SELLER_MARKERS,
+    LOCAL_SELLER_IDS,
+    LOCAL_SELLER_NAMES,
+    LOCAL_STORES,
     SCRIPTS_DIR,
     SGW_SHIP_ZIP,
     auth_info_from_env_or_config,
@@ -169,11 +170,27 @@ def parse_max_bid_from_note(note: str | None) -> float | None:
     return parse_note_fields(note).get("max_bid")
 
 
-def is_north_georgia_seller(seller_name: str | None) -> bool:
+def is_local_store_seller(
+    seller_name: str | None, seller_id: Any = None
+) -> bool:
+    """True if the seller is one of the configured local stores (see config.LOCAL_STORES)."""
+    if seller_id not in (None, ""):
+        try:
+            if int(seller_id) in LOCAL_SELLER_IDS:
+                return True
+        except (TypeError, ValueError):
+            pass
     s = (seller_name or "").strip().lower()
     if not s:
         return False
-    return any(m in s for m in NORTH_GEORGIA_SELLER_MARKERS)
+    return any(m in s for m in LOCAL_SELLER_NAMES)
+
+
+def local_stores_configured() -> bool:
+    return bool(LOCAL_STORES)
+
+
+# Backwards-compatible alias
 
 
 def is_pickup_only(item: dict | None) -> bool:
@@ -199,7 +216,7 @@ def is_pickup_only(item: dict | None) -> bool:
 
 def allow_item_for_seller_policy(row: dict) -> bool:
     """
-    Drop pickup-only items unless seller is Goodwill of North Georgia.
+    Drop pickup-only items unless the seller is a configured local store.
     If pickup status is unknown, keep the item (caller should enrich when possible).
     """
     pickup = row.get("pickup_only")
@@ -212,11 +229,15 @@ def allow_item_for_seller_policy(row: dict) -> bool:
             return True  # unknown → keep
     if not pickup:
         return True
-    return is_north_georgia_seller(row.get("seller") or row.get("seller_name"))
+    if not local_stores_configured():
+        return True  # no local stores configured: no pickup restriction
+    return is_local_store_seller(
+        row.get("seller") or row.get("seller_name"), row.get("seller_id")
+    )
 
 
 def filter_pickup_policy(rows: list[dict]) -> list[dict]:
-    """Exclude non–North-Georgia pickup-only listings."""
+    """Exclude pickup-only listings that are not from a configured local store."""
     return [r for r in rows if allow_item_for_seller_policy(r)]
 
 
@@ -232,6 +253,7 @@ def _to_float(v) -> float | None:
 def compute_fees(
     *,
     seller_name: str | None,
+    seller_id: Any = None,
     handling_price: float | None = None,
     shipping_price: float | None = None,
     default_shipping_price: float | None = None,
@@ -242,7 +264,7 @@ def compute_fees(
 ) -> dict:
     """
     Resolve handling + shipping costs.
-    Rule: Goodwill of North Georgia => shipping always $0.
+    Rule: configured local stores => shipping always $0.
     Other sellers: use sgw.get_item_shipping_estimate(item_id, zip) when
     allow_shipping_calc and item_id are set (ZIP from SHOPGOODWILL_ZIP).
     """
@@ -254,11 +276,11 @@ def compute_fees(
     rule = "listed"
     zip_use = (zip_code or SGW_SHIP_ZIP or "").strip()
 
-    if is_north_georgia_seller(seller_name):
+    if is_local_store_seller(seller_name, seller_id):
         ship = 0.0
-        rule = "north_georgia_free"
+        rule = "local_store_free"
     else:
-        # Non–North Georgia: prefer live shipping estimate to your ZIP (SHOPGOODWILL_ZIP)
+        # Other sellers: prefer live shipping estimate to your ZIP (SHOPGOODWILL_ZIP)
         if allow_shipping_calc and item_id:
             try:
                 cl = client or get_client()
@@ -655,12 +677,12 @@ def normalize_listing(item: dict, *, source: str = "") -> dict:
         allow_shipping_calc=False,  # expensive; enrich later when needed
         item_id=item_id_i,
     )
-    # If detail already had non-zero ship, keep unless North GA
-    if is_north_georgia_seller(seller):
+    # If detail already had non-zero ship, keep unless local store
+    if is_local_store_seller(seller, seller_id):
         fees["shipping_cost"] = 0.0
-        fees["shipping_rule"] = "north_georgia_free"
+        fees["shipping_rule"] = "local_store_free"
         fees["fees_total"] = round(fees["handling_cost"], 2)
-    elif shipping is not None and shipping > 0 and fees["shipping_rule"] != "north_georgia_free":
+    elif shipping is not None and shipping > 0 and fees["shipping_rule"] != "local_store_free":
         fees["shipping_cost"] = round(float(shipping), 2)
         fees["fees_total"] = round(fees["handling_cost"] + fees["shipping_cost"], 2)
         fees["shipping_rule"] = "listed"
@@ -731,8 +753,8 @@ def enrich_item_fees(
     download_images: bool = True,
 ) -> dict:
     """
-    Fetch detail for accurate handling/shipping; apply North GA rule.
-    Non–North Georgia sellers: always call
+    Fetch detail for accurate handling/shipping; apply local-store rule.
+    Other sellers: always call
       get_item_shipping_estimate(item_id, SGW_SHIP_ZIP)
     when estimate_shipping is True (default).
     """
@@ -779,13 +801,14 @@ def enrich_item_fees(
             row["ended"] = secs is not None and secs < 0
 
         row["pickup_only"] = is_pickup_only(detail)
-        # Non-NG: always use get_item_shipping_estimate(itemId, SGW_SHIP_ZIP) when estimating
+        # Other sellers: always use get_item_shipping_estimate(itemId, SGW_SHIP_ZIP) when estimating
         use_estimate = bool(estimate_shipping) and not (
-            row["pickup_only"] and not is_north_georgia_seller(seller)
+            row["pickup_only"] and not is_local_store_seller(seller, detail.get("sellerId"))
         )
-        # Pickup-only non-NG is filtered later; still try listed fees
+        # Pickup-only items from other sellers are filtered later; still try listed fees
         fees = compute_fees(
             seller_name=seller,
+            seller_id=detail.get("sellerId"),
             handling_price=_to_float(detail.get("handlingPrice")),
             shipping_price=_to_float(detail.get("shippingPrice")),
             default_shipping_price=_to_float(detail.get("defaultShippingPrice")),
@@ -794,9 +817,9 @@ def enrich_item_fees(
             client=cl,
             zip_code=SGW_SHIP_ZIP,
         )
-        if row["pickup_only"] and is_north_georgia_seller(seller):
+        if row["pickup_only"] and is_local_store_seller(seller, detail.get("sellerId")):
             fees["shipping_cost"] = 0.0
-            fees["shipping_rule"] = "north_georgia_pickup"
+            fees["shipping_rule"] = "local_store_pickup"
             fees["fees_total"] = round(fees["handling_cost"], 2)
         row["handling_cost"] = fees["handling_cost"]
         row["shipping_cost"] = fees["shipping_cost"]
@@ -849,7 +872,7 @@ def refresh_items_live(
     """
     Lightweight live refresh via shopgoodwill.get_item_bid_info (ShowBidModal).
     Faster than full item detail — price, end time, seller, title.
-    Non-NG shipping: get_item_shipping_estimate(itemId, SGW_SHIP_ZIP).
+    Other sellers' shipping: get_item_shipping_estimate(itemId, SGW_SHIP_ZIP).
     Used when auctions are within 30 minutes of ending.
     """
     from db import ensure_schema, upsert_items
@@ -923,7 +946,7 @@ def refresh_items_live(
             if prev.get("note") and not row.get("note"):
                 row["note"] = prev.get("note")
 
-            # Shipping: NG free; others use get_item_shipping_estimate(itemId, SGW_SHIP_ZIP)
+            # Shipping: local stores free; others use get_item_shipping_estimate(itemId, SGW_SHIP_ZIP)
             seller = row.get("seller") or merged.get("sellerCompanyName") or ""
             handling = _to_float(merged.get("handlingPrice") or prev.get("handling_cost")) or 0.0
             listed_ship = _to_float(
@@ -933,6 +956,7 @@ def refresh_items_live(
             )
             fees = compute_fees(
                 seller_name=seller,
+                seller_id=merged.get("sellerId") or row.get("seller_id"),
                 handling_price=handling,
                 shipping_price=listed_ship,
                 default_shipping_price=listed_ship,
@@ -942,9 +966,9 @@ def refresh_items_live(
                 client=client,
                 zip_code=SGW_SHIP_ZIP,
             )
-            if row.get("pickup_only") and is_north_georgia_seller(seller):
+            if row.get("pickup_only") and is_local_store_seller(seller, merged.get("sellerId") or row.get("seller_id")):
                 fees["shipping_cost"] = 0.0
-                fees["shipping_rule"] = "north_georgia_pickup"
+                fees["shipping_rule"] = "local_store_pickup"
                 fees["fees_total"] = round(fees["handling_cost"], 2)
             row["handling_cost"] = fees["handling_cost"]
             row["shipping_cost"] = fees["shipping_cost"]
@@ -1441,7 +1465,7 @@ def list_favorites(
         # One-by-one, earliest end first: detail + fees + all pictures
         rows = sort_items_by_end_time_asc(rows)
         rows = enrich_rows_with_fees(rows, max_workers=1, estimate_shipping=True)
-    # Non–North-Georgia pickup-only items are excluded everywhere
+    # Pickup-only items from non-local sellers are excluded everywhere
     rows = filter_pickup_policy(rows)
     if enrich_images and rows and not enrich_fees:
         # Only if fees path skipped — avoid double item-detail hits
@@ -2142,7 +2166,7 @@ def _normalize_purchase_line(oi: dict, *, status: str) -> dict:
         seller_id = _seller_id_from_image_path(
             oi.get("itemImage") or oi.get("imageURL") or oi.get("galleryURL")
         )
-    if is_north_georgia_seller(seller):
+    if is_local_store_seller(seller, seller_id):
         ship = 0.0
     title = oi.get("itemTitle") or oi.get("title") or "(untitled)"
     order_date_raw = oi.get("orderDate") or oi.get("order_date")
@@ -2543,7 +2567,7 @@ def _normalize_view_order(payload: dict) -> tuple[dict, list[dict]]:
 
     ship = _to_float(order.get("shippingPrice")) or 0.0
     hand = _to_float(order.get("handlingPrice")) or 0.0
-    if is_north_georgia_seller(seller_name):
+    if is_local_store_seller(seller_name, seller_id):
         ship = 0.0
 
     subtotal = _to_float(order.get("itemPriceTotal"))
@@ -2605,7 +2629,7 @@ def _normalize_view_order(payload: dict) -> tuple[dict, list[dict]]:
             or seller_name
         )
         line_seller_id = item.get("sellerId") or seller_id
-        if is_north_georgia_seller(line_seller):
+        if is_local_store_seller(line_seller, line_seller_id):
             line_ship = 0.0
 
         pickup = bool(
@@ -2818,9 +2842,9 @@ def schedule_bid(
     row = {"item_id": int(item_id)}
     # When setting max total, get best shipping estimate
     row = enrich_item_fees(row, client=client, estimate_shipping=True)
-    if row.get("pickup_only") and not is_north_georgia_seller(row.get("seller")):
+    if row.get("pickup_only") and not is_local_store_seller(row.get("seller"), row.get("seller_id")):
         raise ValueError(
-            "Pickup-only items are only allowed for Goodwill of North Georgia"
+            "Pickup-only items are only allowed for your configured local stores"
         )
     ship = float(row.get("shipping_cost") or 0)
     hand = float(row.get("handling_cost") or 0)
@@ -3012,106 +3036,10 @@ def _gallery_from_local_disk(item_id: int) -> dict:
     }
 
 
-def _gallery_from_homework(item_id: int) -> dict:
-    """
-    Optional fallback: a legacy SQL Server archive (SGW_Pictures) (CDN paths + local network files).
-    Used only when ShopGoodwill has no real image.
-    """
-    try:
-        import pyodbc
-    except ImportError:
-        return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
-
-    try:
-        drivers = [d for d in pyodbc.drivers() if "SQL Server" in d]
-        if not drivers:
-            return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
-        driver = drivers[-1]
-        from config import sqlserver_conn_str
-
-        cs = sqlserver_conn_str(driver)
-        if not cs:
-            return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
-        h = pyodbc.connect(cs, timeout=10)
-        cur = h.cursor()
-        cur.execute(
-            "SELECT TOP 1 ImageServer FROM dbo.SGW_ImageServer ORDER BY ImageServerID"
-        )
-        row = cur.fetchone()
-        base = (
-            fix_sgw_image_url(row[0] if row else None)
-            or "https://shopgoodwillimages.azureedge.net/production/"
-        ).rstrip("/") + "/"
-        cur.execute(
-            """
-            SELECT PictureURL, NetworkFolder, NetworkFileName
-            FROM dbo.SGW_Pictures
-            WHERE ItemID=?
-            ORDER BY PictureID
-            """,
-            int(item_id),
-        )
-        pics = cur.fetchall()
-        h.close()
-    except Exception:
-        return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
-
-    if not pics:
-        return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
-
-    # Prefer already-downloaded network files
-    from images import download_one, local_url
-
-    urls: list[str] = []
-    remote: list[str] = []
-    for picture_url, net_folder, net_file in pics:
-        if net_folder and net_file:
-            p = Path(str(net_folder)) / str(net_file)
-            if p.is_file() and p.stat().st_size > 0:
-                # copy/link into standard IMAGES_DIR layout if needed
-                try:
-                    from images import item_image_dir
-
-                    dest_dir = item_image_dir(int(item_id))
-                    dest = dest_dir / p.name
-                    if not dest.exists():
-                        import shutil
-
-                        shutil.copy2(p, dest)
-                    urls.append(local_url(int(item_id), dest.name))
-                    continue
-                except Exception:
-                    pass
-        if picture_url:
-            u = str(picture_url).strip().replace("\\", "/")
-            if u.startswith("http"):
-                remote.append(fix_sgw_image_url(u))
-            else:
-                remote.append(base + u.lstrip("/"))
-
-    for i, u in enumerate(remote):
-        if _is_placeholder_image(u):
-            continue
-        local = download_one(int(item_id), u, "hw", i)
-        urls.append(local or u)
-
-    if not urls:
-        return {"thumbnails": [], "images": [], "image_url": "", "image_count": 0}
-    return {
-        "thumbnails": urls,
-        "images": urls,
-        "image_url": urls[0],
-        "image_count": len(urls),
-        "local": True,
-        "source": "homework_pictures",
-    }
-
-
 def enrich_one_order_item_from_sgw(
     item_id: int,
     *,
     download: bool = True,
-    use_homework_fallback: bool = True,
 ) -> dict:
     """
     Pull item detail + pictures from ShopGoodwill for one item_id and patch
@@ -3148,10 +3076,6 @@ def enrich_one_order_item_from_sgw(
         local = _gallery_from_local_disk(iid)
         if local.get("image_count"):
             gal = local
-        elif use_homework_fallback:
-            hw = _gallery_from_homework(iid)
-            if hw.get("image_count"):
-                gal = hw
 
     image_url = gal.get("image_url") or ""
     if _is_placeholder_image(image_url):
@@ -3226,7 +3150,6 @@ def enrich_order_items_from_sgw(
     limit: int = 0,
     delay_sec: float = 0.0,
     download: bool = True,
-    use_homework_fallback: bool = True,
     progress_cb=None,
 ) -> dict:
     """
@@ -3259,7 +3182,6 @@ def enrich_order_items_from_sgw(
             info = enrich_one_order_item_from_sgw(
                 iid,
                 download=download,
-                use_homework_fallback=use_homework_fallback,
             )
             if info.get("ok"):
                 results["enriched"] += 1
@@ -3633,17 +3555,14 @@ def category_ids_display_label(raw_ids: Any) -> str:
 
 def seller_ids_display_label(raw_ids: Any) -> str:
     """
-    Saved-query seller filter as GA vs non-GA.
-    GA = only Goodwill of North Georgia (sellerId 339).
-    Anything else (all sellers, other sellers, empty) = non-GA.
+    Saved-query seller filter as local vs other.
+    "local" = the query is limited to configured local store seller IDs.
+    Anything else (all sellers, other sellers, empty) = "other".
     """
     ids = [i for i in _parse_id_list(raw_ids) if i > 0]
-    if not ids:
-        return "non-GA"
-    ng = int(NORTH_GEORGIA_SELLER_ID)
-    if all(i == ng for i in ids):
-        return "GA"
-    return "non-GA"
+    if ids and LOCAL_SELLER_IDS and all(i in LOCAL_SELLER_IDS for i in ids):
+        return "local"
+    return "other"
 
 
 def enrich_saved_query_summary(q: dict) -> dict:

@@ -52,7 +52,7 @@
   },
   "seen_listings_filename": "seen_listings.json",
   "saved_queries": {
-    "GA_ATL_MusicalInstruments": {
+    "LOCAL_MusicalInstruments": {
       "isSize": false,
       "isWeddingCatagory": "false",
       "isMultipleCategoryIds": false,
@@ -62,7 +62,7 @@
       "searchText": "",
       "selectedGroup": "",
       "selectedCategoryIds": "13",
-      "selectedSellerIds": "339",
+      "selectedSellerIds": "",
       "lowPrice": "0",
       "highPrice": "999999",
       "searchBuyNowOnly": "",
@@ -124,7 +124,7 @@
       "categoryLevel": "1",
       "categoryId": "13"
     },
-    "GA_ATL_ComputerElectronics": {
+    "LOCAL_ComputerElectronics": {
       "isSize": false,
       "isWeddingCatagory": "false",
       "isMultipleCategoryIds": false,
@@ -134,7 +134,7 @@
       "searchText": "",
       "selectedGroup": "",
       "selectedCategoryIds": "7",
-      "selectedSellerIds": "339",
+      "selectedSellerIds": "",
       "lowPrice": "0",
       "highPrice": "999999",
       "searchBuyNowOnly": "",

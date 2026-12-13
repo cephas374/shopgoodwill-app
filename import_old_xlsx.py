@@ -27,7 +27,7 @@ from db import (  # noqa: E402
     upsert_order_item,
     upsert_purchase_order,
 )
-from sgw_service import format_est, is_north_georgia_seller, parse_sgw_end_time  # noqa: E402
+from sgw_service import format_est, is_local_store_seller, parse_sgw_end_time  # noqa: E402
 
 from config import DATA_DIR  # noqa: E402
 
@@ -158,7 +158,7 @@ def load_merged() -> list[dict]:
         qty = _int(row.get("Quantity")) or 1
 
         seller = _str(row.get("Seller")) or ""
-        if is_north_georgia_seller(seller):
+        if is_local_store_seller(seller):
             ship = 0.0
 
         total = _money(c.get("Total") if c is not None else None)
@@ -216,7 +216,7 @@ def load_merged() -> list[dict]:
                 "order_date_est": order_date_est or end_est,
                 "payment_date": pay_raw,
                 "end_date": end_raw,
-                "pickup_only": 1 if is_north_georgia_seller(seller) and ship == 0.0 and hand > 0 else 0,
+                "pickup_only": 1 if is_local_store_seller(seller) and ship == 0.0 and hand > 0 else 0,
                 "url": f"https://shopgoodwill.com/item/{iid}",
                 "status": status,
                 "source": SOURCE,

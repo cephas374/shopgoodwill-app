@@ -578,15 +578,18 @@
         <option value="all">All</option>
       </select>
 
+      <div id="localStoreFilters" style="display:none">
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px">
-        <input type="checkbox" id="onlyNorthGeorgia" />
-        Only Goodwill of North Georgia
+        <input type="checkbox" id="onlyLocalStores" />
+        Only local stores
       </label>
       <label style="display:flex;gap:8px;align-items:center;margin-top:6px">
-        <input type="checkbox" id="excludeNorthGeorgia" />
-        Not Goodwill of North Georgia
+        <input type="checkbox" id="excludeLocalStores" />
+        Not local stores
       </label>
-      <p class="hint" style="margin-top:2px">Seller filters (only one at a time). Pickup-only is still hidden unless North Georgia.</p>
+      <div id="localStorePicker" style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px"></div>
+      <p class="hint" style="margin-top:2px">Seller filters (only one at a time). Untick a local store to leave it out. Pickup-only is hidden unless the seller is a local store.</p>
+      </div>
 
       <label>Filter / search text</label>
       <input type="search" id="q" placeholder="title, seller, item id…" />
@@ -627,7 +630,7 @@
       <hr class="sep" />
       <h2>Sniper config</h2>
       <div class="sniper-box" id="sniperBox">Loading…</div>
-      <p class="hint"><b>Max total</b> = auction bid + shipping + handling. North Georgia sellers always $0 shipping. Run <code>bid_sniper.py</code> to snipe.</p>
+      <p class="hint"><b>Max total</b> = auction bid + shipping + handling. Your configured local stores always have $0 shipping. Run <code>bid_sniper.py</code> to snipe.</p>
 
       <hr class="sep" />
       <h2>Quick schedule</h2>
@@ -902,9 +905,50 @@
       });
     }
 
-    function isNorthGeorgiaSeller(it) {
+    // Configured local stores (from /api/health -> local_stores)
+    state.localStores = state.localStores || [];
+
+    function localStoreFor(it) {
+      const stores = state.localStores || [];
+      const sid = Number(it.seller_id ?? it.sellerId);
       const s = String(it.seller || it.seller_name || '').toLowerCase();
-      return s.includes('north georgia') || s.includes('goodwill of north georgia');
+      for (const st of stores) {
+        if (st.id != null && Number.isFinite(sid) && Number(st.id) === sid) return st;
+        const n = String(st.name || '').toLowerCase();
+        if (n && s.includes(n)) return st;
+      }
+      return null;
+    }
+
+    function isLocalStoreSeller(it) {
+      return !!localStoreFor(it);
+    }
+
+    function localStoreKey(st) {
+      return st.id != null ? 'id:' + st.id : 'name:' + String(st.name || '').toLowerCase();
+    }
+
+    function applyLocalStores(stores) {
+      state.localStores = Array.isArray(stores) ? stores : [];
+      const box = $('localStoreFilters');
+      if (box) box.style.display = state.localStores.length ? '' : 'none';
+      const picker = $('localStorePicker');
+      if (picker) {
+        picker.innerHTML = state.localStores.length > 1 ? state.localStores.map(st => {
+          const label = st.name || ('Store #' + st.id);
+          return '<label style="display:flex;gap:4px;align-items:center"><input type="checkbox" class="localStorePick" data-key="' + escapeHtml(localStoreKey(st)) + '" checked /> ' + escapeHtml(label) + '</label>';
+        }).join('') : '';
+        picker.querySelectorAll('.localStorePick').forEach(cb => cb.addEventListener('change', () => {
+          if (typeof renderBidding === 'function') renderBidding();
+        }));
+      }
+    }
+
+    function localStoreSelected(it) {
+      const st = localStoreFor(it);
+      if (!st) return false;
+      const cb = document.querySelector('.localStorePick[data-key="' + CSS.escape(localStoreKey(st)) + '"]');
+      return cb ? cb.checked : true;
     }
 
     /** Category ids/names that match the Filters category/subcategory selects (null = all). */
@@ -963,11 +1007,11 @@
       }
       if ($('onlyWithMax')?.checked) items = items.filter(it => it.max_bid != null || it.max_total != null);
       if ($('onlyEndingSoon')?.checked) items = items.filter(it => it.ending_soon);
-      if ($('onlyNorthGeorgia')?.checked) {
-        items = items.filter(it => isNorthGeorgiaSeller(it));
+      if ($('onlyLocalStores')?.checked) {
+        items = items.filter(it => localStoreSelected(it));
       }
-      if ($('excludeNorthGeorgia')?.checked) {
-        items = items.filter(it => !isNorthGeorgiaSeller(it));
+      if ($('excludeLocalStores')?.checked) {
+        items = items.filter(it => !isLocalStoreSeller(it));
       }
       const catMatch = selectedFilterCategoryMatch();
       if (catMatch) {
@@ -1012,10 +1056,10 @@
       const ship = it.shipping_cost;
       const hand = it.handling_cost;
       const rule = it.shipping_rule || '';
-      const freeNg = rule === 'north_georgia_free';
+      const freeNg = rule === 'local_store_free';
       return `
         <div>Ship <b class="js-ship" style="color:var(--text)">${money(ship)}</b>
-          ${freeNg ? '<span class="chip good">N.GA free</span>' : ''}
+          ${freeNg ? '<span class="chip good">Local free</span>' : ''}
           · Hand <b class="js-hand" style="color:var(--text)">${money(hand)}</b>
           · Fees <b class="js-fees" style="color:var(--text)">${money(it.fees_total ?? ((ship||0)+(hand||0)))}</b>
         </div>
@@ -2235,6 +2279,7 @@
     async function loadHealth() {
       try {
         const h = await api('/api/health');
+        applyLocalStores(h.local_stores);
         const badge = $('authBadge');
         if (h.auth?.configured) {
           badge.textContent = h.auth.logged_in || h.auth.configured ? 'auth ready' : 'auth set';
@@ -3607,8 +3652,8 @@ SHOPGOODWILL_PORT=5056</pre>
           <ul class="hint" style="margin:0;padding-left:18px;line-height:1.55">
             <li><b>Max total</b> includes auction bid + shipping + handling</li>
             <li>Stored bid on SGW = max_total − ship − handling</li>
-            <li>Seller name containing <b>Goodwill of North Georgia</b> → shipping always $0</li>
-            <li><b>Pickup-only</b> items are hidden unless the seller is Goodwill of North Georgia</li>
+            <li>Sellers configured as <b>local stores</b> (<code>SHOPGOODWILL_LOCAL_SELLERS</code>) → shipping always $0</li>
+            <li><b>Pickup-only</b> items are hidden unless the seller is one of your local stores (if none are configured, nothing is hidden)</li>
             <li>Ship estimates use <code>SHOPGOODWILL_ZIP</code> when listed ship is missing</li>
             <li>Items + orders saved in SQLite (<code>data/shopgoodwill.sqlite</code>)</li>
           </ul>
@@ -3757,7 +3802,7 @@ SHOPGOODWILL_PORT=5056</pre>
             <td><span class="chip ${isApi ? 'warn' : 'good'}">${isApi ? 'API' : 'Local'}</span></td>
             <td>${escapeHtml(q.searchText || '—')}</td>
             <td class="muted" title="${escapeHtml(String(q.selectedCategoryIds || ''))}">${escapeHtml(String(q.category_label || q.selectedCategoryIds || 'All'))}</td>
-            <td class="muted" title="${escapeHtml(String(q.selectedSellerIds || ''))}">${escapeHtml(String(q.seller_label || 'non-GA'))}</td>
+            <td class="muted" title="${escapeHtml(String(q.selectedSellerIds || ''))}">${escapeHtml(String(q.seller_label || 'other'))}</td>
             <td class="muted">${escapeHtml(String(q.lowPrice ?? '0'))}–${escapeHtml(String(q.highPrice ?? '…'))}</td>
             <td onclick="event.stopPropagation()">
               <div class="btn-row" style="margin:0;gap:6px;flex-wrap:wrap">${actions}</div>
@@ -4116,8 +4161,8 @@ SHOPGOODWILL_PORT=5056</pre>
       if ($('q')) $('q').value = '';
       if ($('onlyWithMax')) $('onlyWithMax').checked = false;
       if ($('onlyEndingSoon')) $('onlyEndingSoon').checked = false;
-      if ($('onlyNorthGeorgia')) $('onlyNorthGeorgia').checked = false;
-      if ($('excludeNorthGeorgia')) $('excludeNorthGeorgia').checked = false;
+      if ($('onlyLocalStores')) $('onlyLocalStores').checked = false;
+      if ($('excludeLocalStores')) $('excludeLocalStores').checked = false;
       if ($('categorySelect')) $('categorySelect').value = '';
       if ($('subcategorySelect')) {
         $('subcategorySelect').value = '';
@@ -4170,17 +4215,17 @@ SHOPGOODWILL_PORT=5056</pre>
       // Bidding tab ignores this control (always favorites + max bid)
     });
     // Seller filters are mutually exclusive
-    $('onlyNorthGeorgia')?.addEventListener('change', () => {
-      if ($('onlyNorthGeorgia')?.checked && $('excludeNorthGeorgia')) {
-        $('excludeNorthGeorgia').checked = false;
+    $('onlyLocalStores')?.addEventListener('change', () => {
+      if ($('onlyLocalStores')?.checked && $('excludeLocalStores')) {
+        $('excludeLocalStores').checked = false;
       }
     });
-    $('excludeNorthGeorgia')?.addEventListener('change', () => {
-      if ($('excludeNorthGeorgia')?.checked && $('onlyNorthGeorgia')) {
-        $('onlyNorthGeorgia').checked = false;
+    $('excludeLocalStores')?.addEventListener('change', () => {
+      if ($('excludeLocalStores')?.checked && $('onlyLocalStores')) {
+        $('onlyLocalStores').checked = false;
       }
     });
-    ['q','onlyWithMax','onlyEndingSoon','onlyNorthGeorgia','excludeNorthGeorgia'].forEach(id => {
+    ['q','onlyWithMax','onlyEndingSoon','onlyLocalStores','excludeLocalStores'].forEach(id => {
       $(id)?.addEventListener('change', () => {
         // Text/seller/max filters are client-side on list tabs (including cache)
         if (state.view === 'cached-open' || state.view === 'cached-closed'

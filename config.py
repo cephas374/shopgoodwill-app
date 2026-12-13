@@ -87,30 +87,46 @@ except ValueError:
     ITEM_PIPELINE_STAGGER_SEC = 0.15
 ITEM_PIPELINE_STAGGER_SEC = max(0.0, min(ITEM_PIPELINE_STAGGER_SEC, 10.0))
 
-# Sellers whose shipping is always free (case-insensitive substring match)
-NORTH_GEORGIA_SELLER_MARKERS = (
-    "goodwill of north georgia",
-    "north georgia goodwill",
-    "goodwill industries of north georgia",
-)
-# ShopGoodwill sellerId for Goodwill of North Georgia (used in saved-search filters)
-NORTH_GEORGIA_SELLER_ID = 339
+# Local stores / local pickup sellers (configurable, any number).
+# SHOPGOODWILL_LOCAL_SELLERS: comma-separated entries, each "sellerId" or
+#   "sellerId:Display Name", e.g. "123:Downtown Store,456,789:Northside".
+# SHOPGOODWILL_LOCAL_SELLER_IDS: comma-separated seller IDs (merged with the above).
+# SHOPGOODWILL_LOCAL_SELLER_NAMES: "|"-separated seller-name fragments (optional).
+# Local stores get $0 shipping and are the only sellers whose pickup-only items are kept.
+def _parse_local_stores() -> list[dict]:
+    stores: list[dict] = []
+    seen: set = set()
 
-# Optional legacy SQL Server archive (picture/order history fallback).
-# Disabled unless SHOPGOODWILL_SQLSERVER_SERVER is set in .env.
-SQLSERVER_SERVER = os.environ.get("SHOPGOODWILL_SQLSERVER_SERVER", "").strip()
-SQLSERVER_DATABASE = os.environ.get("SHOPGOODWILL_SQLSERVER_DATABASE", "").strip()
+    def add(sid, name):
+        key = (sid, (name or "").lower())
+        if key in seen:
+            return
+        seen.add(key)
+        stores.append({"id": sid, "name": (name or "").strip()})
+
+    for part in os.environ.get("SHOPGOODWILL_LOCAL_SELLERS", "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        sid_txt, _, name = part.partition(":")
+        sid_txt = sid_txt.strip()
+        if sid_txt.isdigit():
+            add(int(sid_txt), name)
+        else:
+            add(None, part)
+    for part in os.environ.get("SHOPGOODWILL_LOCAL_SELLER_IDS", "").split(","):
+        part = part.strip()
+        if part.isdigit():
+            add(int(part), "")
+    for part in os.environ.get("SHOPGOODWILL_LOCAL_SELLER_NAMES", "").split("|"):
+        if part.strip():
+            add(None, part)
+    return stores
 
 
-def sqlserver_conn_str(driver: str) -> str | None:
-    """ODBC connection string for the optional SQL Server archive, or None if not configured."""
-    if not SQLSERVER_SERVER:
-        return None
-    db = f"DATABASE={SQLSERVER_DATABASE};" if SQLSERVER_DATABASE else ""
-    return (
-        f"DRIVER={{{driver}}};SERVER={SQLSERVER_SERVER};{db}"
-        "Trusted_Connection=yes;TrustServerCertificate=yes;"
-    )
+LOCAL_STORES = _parse_local_stores()
+LOCAL_SELLER_IDS = {s["id"] for s in LOCAL_STORES if s["id"] is not None}
+LOCAL_SELLER_NAMES = [s["name"].lower() for s in LOCAL_STORES if s["name"]]
 
 
 ENV_FILE = APP_DIR / ".env"

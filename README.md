@@ -16,6 +16,7 @@ The app runs on your own computer and opens in your browser. It signs in to your
 - **Orders and purchases**: import and review purchase orders and order line items, including from a legacy spreadsheet.
 - **Photos**: listing galleries are downloaded to a local images folder and shown in a zoomable lightbox; optional image-based search of purchased items.
 - **Local cache** in SQLite with refresh tools for prices, end times, sellers, shipping estimates, and pictures.
+- **Local stores**: configure any number of nearby ShopGoodwill sellers as local pickup stores. Local stores get $0 shipping, pickup-only items are kept only for them, and the UI offers "Only local stores" / "Not local stores" filters plus a per-store toggle when more than one is configured. With no local stores configured, these controls are hidden and no pickup-only items are hidden.
 - **Rate limiting** of requests to ShopGoodwill to be polite to the site.
 - **Guided initial setup** (`configure.py`) that asks for folders, login, ZIP code, and port.
 
@@ -66,8 +67,8 @@ If the app is started before setup has been run, it prints a reminder to run `py
 | Display time zone | `America/New_York` |
 | Web UI port | `5056` |
 | Allow other devices on your network | no (localhost only) |
+| Local store seller IDs, comma-separated, optionally with names (e.g. 123:Downtown Store,456) | none |
 | Optional: legacy orders spreadsheet (`.xlsx`) | skipped |
-| Optional: legacy SQL Server archive for old pictures/orders | skipped |
 
 Folders are created automatically. Run `configure.py` again at any time to change settings; current values are offered as defaults.
 
@@ -87,10 +88,11 @@ All settings live in `.env` in the app folder. Relative paths are relative to th
 | `SHOPGOODWILL_HOST` | `0.0.0.0` if unset; setup writes `127.0.0.1` | Bind address (`127.0.0.1` = this computer only) |
 | `SHOPGOODWILL_PORT` | `5056` | Web UI port |
 | `SHOPGOODWILL_ZIP` | empty | ZIP code for shipping estimates when a listing has none |
+| `SHOPGOODWILL_LOCAL_SELLERS` | `empty` | Local stores / local pickup sellers: comma-separated seller IDs, optionally with a display name after a colon (e.g. 123:Downtown Store,456). They get $0 shipping and only their pickup-only items are shown |
+| `SHOPGOODWILL_LOCAL_SELLER_IDS` | `empty` | Optional: comma-separated local seller IDs, merged with the above |
+| `SHOPGOODWILL_LOCAL_SELLER_NAMES` | `empty` | Optional: seller-name fragments separated by a vertical bar, treated as local stores |
 | `SHOPGOODWILL_DISPLAY_TZ` | `America/New_York` | Time zone for auction end times |
 | `SHOPGOODWILL_LEGACY_XLSX` | `<data folder>/legacy_orders.xlsx` | Legacy orders spreadsheet for `import_old_xlsx.py` |
-| `SHOPGOODWILL_SQLSERVER_SERVER` | empty (disabled) | Optional legacy SQL Server instance for archive fallback |
-| `SHOPGOODWILL_SQLSERVER_DATABASE` | empty | Database name on that SQL Server |
 | `SHOPGOODWILL_REQUEST_DELAY_SEC` | `0.25` | Delay between requests to ShopGoodwill |
 | `SHOPGOODWILL_ITEM_CONCURRENCY` | `10` | Items processed concurrently (max 10) |
 | `SHOPGOODWILL_ITEM_STAGGER_SEC` | `0.15` | Stagger between item jobs |

@@ -31,12 +31,13 @@ KNOWN_KEYS = [
     "SHOPGOODWILL_IMAGES_DIR",
     "SHOPGOODWILL_DB",
     "SHOPGOODWILL_ZIP",
+    "SHOPGOODWILL_LOCAL_SELLERS",
+    "SHOPGOODWILL_LOCAL_SELLER_IDS",
+    "SHOPGOODWILL_LOCAL_SELLER_NAMES",
     "SHOPGOODWILL_HOST",
     "SHOPGOODWILL_PORT",
     "SHOPGOODWILL_DISPLAY_TZ",
     "SHOPGOODWILL_LEGACY_XLSX",
-    "SHOPGOODWILL_SQLSERVER_SERVER",
-    "SHOPGOODWILL_SQLSERVER_DATABASE",
 ]
 
 
@@ -205,6 +206,19 @@ def main() -> int:
     print("3) Shipping and display")
     new["SHOPGOODWILL_ZIP"] = ask("Your ZIP code for shipping estimates",
                                   current.get("SHOPGOODWILL_ZIP", ""))
+    print("   Local stores: sellers near you where you can pick up. They get $0 shipping,")
+    print("   and only their pickup-only items are shown. Add several, separated by commas.")
+    print("   Use the ShopGoodwill seller ID, optionally with a name: 123:Downtown Store,456")
+    cur_local = current.get("SHOPGOODWILL_LOCAL_SELLERS") or current.get("SHOPGOODWILL_LOCAL_SELLER_IDS", "")
+    local = ask("   Local store seller IDs (blank for none, - to clear)", cur_local)
+    if local == "-":
+        local = ""
+    if local:
+        new["SHOPGOODWILL_LOCAL_SELLERS"] = local
+        new.pop("SHOPGOODWILL_LOCAL_SELLER_IDS", None)
+    else:
+        new.pop("SHOPGOODWILL_LOCAL_SELLERS", None)
+        new.pop("SHOPGOODWILL_LOCAL_SELLER_IDS", None)
     new["SHOPGOODWILL_DISPLAY_TZ"] = ask("Display time zone",
                                          current.get("SHOPGOODWILL_DISPLAY_TZ", "America/New_York"))
     print()
@@ -223,13 +237,6 @@ def main() -> int:
                   bool(current.get("SHOPGOODWILL_LEGACY_XLSX"))):
         new["SHOPGOODWILL_LEGACY_XLSX"] = ask("Path to the .xlsx file",
                                               current.get("SHOPGOODWILL_LEGACY_XLSX", ""))
-    if ask_yes_no("Use an optional legacy SQL Server archive for old pictures/orders?",
-                  bool(current.get("SHOPGOODWILL_SQLSERVER_SERVER"))):
-        new["SHOPGOODWILL_SQLSERVER_SERVER"] = ask(
-            "SQL Server instance (e.g. localhost\\SQLEXPRESS)",
-            current.get("SHOPGOODWILL_SQLSERVER_SERVER", ""))
-        new["SHOPGOODWILL_SQLSERVER_DATABASE"] = ask(
-            "SQL Server database name", current.get("SHOPGOODWILL_SQLSERVER_DATABASE", ""))
     print()
 
     write_env(ENV_FILE, new, old_lines)
