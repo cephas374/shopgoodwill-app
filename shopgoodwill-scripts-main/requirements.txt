@@ -1,0 +1,6 @@
+gotify-handler
+parsedatetime
+pycryptodomex
+python-daemon
+requests
+tzdata

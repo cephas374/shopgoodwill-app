@@ -1,0 +1,27 @@
+# secrets / local config
+.env
+.env.*
+!.env.example
+config.json
+**/config.json
+!**/config.example.json
+seen_listings.json
+*.token
+*.cookies
+*.pem
+*.key
+
+# data & caches
+data/
+__pycache__/
+*.pyc
+*.sqlite
+*.sqlite3
+*.db
+*.zip
+*.xlsx
+venv/
+.venv/
+node_modules/
+.idea/
+.vscode/

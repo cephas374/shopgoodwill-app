@@ -1,0 +1,1000 @@
+[... earlier output omitted: 3368 lines, 150155 characters dropped from the start ...]
+          });
+          if (!state._oiCatSaved) state._oiCatSaved = {};
+          state._oiCatSaved[key] = { category, sub_category };
+          // Add new values to datalists for reuse
+          const addOpt = (listId, val) => {
+            if (!val) return;
+            const dl = document.getElementById(listId);
+            if (!dl) return;
+            const exists = Array.from(dl.options).some(o => o.value === val);
+            if (!exists) {
+              const opt = document.createElement('option');
+              opt.value = val;
+              dl.appendChild(opt);
+            }
+          };
+          addOpt('oiCatOptions', category.trim());
+          addOpt('oiSubCatOptions', sub_category.trim());
+          toast(r.message || `Saved categories for #${itemId}`);
+        } catch (e) {
+          toast(e.message, 'err');
+        }
+      };
+      root.querySelectorAll('.oi-category, .oi-sub-category').forEach(inp => {
+        const orderId = Number(inp.dataset.orderId);
+        const itemId = Number(inp.dataset.itemId);
+        const key = `${orderId}:${itemId}`;
+        if (!state._oiCatSaved) state._oiCatSaved = {};
+        const row = inp.closest('tr');
+        if (!state._oiCatSaved[key] && row) {
+          state._oiCatSaved[key] = {
+            category: row.querySelector('.oi-category')?.value || '',
+            sub_category: row.querySelector('.oi-sub-category')?.value || '',
+          };
+        }
+        inp.addEventListener('change', () => save(inp));
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            inp.blur();
+            save(inp);
+          }
+        });
+      });
+    }
+
+    async function loadOrderReports() {
+      const load = beginViewLoad('order-reports');
+      $('resultInfo').textContent = 'Order reports';
+      $('content').innerHTML = `<div class="empty">Loading order reports…</div>`;
+      try {
+        const data = await api('/api/orders/reports');
+        if (!load.stillHere()) return;
+        const s = data.summary || {};
+        const byStatus = data.by_status || [];
+        const byMonth = data.by_month || [];
+        const bySeller = data.by_seller || [];
+        const bySource = data.by_source || [];
+        const topItems = data.top_line_items || [];
+        const recent = data.recent_orders || [];
+
+        const card = (label, value, sub = '') => `
+          <div class="sniper-box" style="min-width:140px;flex:1;padding:12px 14px">
+            <div class="muted" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.04em">${label}</div>
+            <div style="font-size:1.25rem;font-weight:700;margin-top:4px;color:var(--text)">${value}</div>
+            ${sub ? `<div class="muted" style="font-size:.75rem;margin-top:2px">${sub}</div>` : ''}
+          </div>`;
+
+        const tableBlock = (title, headHtml, bodyHtml, emptyMsg) => `
+          <div class="sniper-box" style="margin-top:14px;overflow:auto">
+            <h3 style="margin:0 0 10px;color:var(--text)">${title}</h3>
+            ${bodyHtml
+              ? `<table class="data"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`
+              : `<div class="empty" style="padding:12px">${emptyMsg}</div>`}
+          </div>`;
+
+        const statusRows = byStatus.map(r => `
+          <tr>
+            <td><span class="chip ${r.status==='open'?'warn':r.status==='shipped'?'good':''}">${escapeHtml(r.status || '')}</span></td>
+            <td>${r.order_count ?? 0}</td>
+            <td>${r.item_count ?? 0}</td>
+            <td>${money(r.subtotal)}</td>
+            <td>${money(r.shipping_total)}</td>
+            <td>${money(r.handling_total)}</td>
+            <td><b>${money(r.total_paid)}</b></td>
+          </tr>`).join('');
+
+        const monthRows = byMonth.map(r => `
+          <tr>
+            <td><code>${escapeHtml(r.month || '')}</code></td>
+            <td>${r.order_count ?? 0}</td>
+            <td>${r.item_count ?? 0}</td>
+            <td>${money(r.subtotal)}</td>
+            <td><b>${money(r.total_paid)}</b></td>
+          </tr>`).join('');
+
+        const sellerRows = bySeller.map(r => `
+          <tr>
+            <td>${escapeHtml(r.seller || '')}</td>
+            <td>${r.line_count ?? 0}</td>
+            <td>${r.quantity ?? 0}</td>
+            <td>${money(r.item_spend)}</td>
+            <td>${money(r.shipping)}</td>
+            <td>${money(r.handling)}</td>
+            <td><b>${money(r.total)}</b></td>
+          </tr>`).join('');
+
+        const sourceRows = bySource.map(r => `
+          <tr>
+            <td><code>${escapeHtml(r.source || '')}</code></td>
+            <td>${r.order_count ?? 0}</td>
+            <td><b>${money(r.total_paid)}</b></td>
+          </tr>`).join('');
+
+        const topRows = topItems.map(it => `
+          <tr>
+            <td><code class="goto-order-report" data-order-id="${it.order_id}" style="cursor:pointer;color:#93c5fd">${it.order_id}</code></td>
+            <td><code>${it.item_id ?? ''}</code></td>
+            <td>${escapeHtml(it.title || '')}</td>
+            <td class="muted">${escapeHtml(it.seller_name || '')}</td>
+            <td>${it.quantity ?? 1}</td>
+            <td>${money(it.price)}</td>
+            <td><b>${money(it.line_total)}</b></td>
+            <td class="est-line muted">${escapeHtml(it.order_date_est || it.order_date || '')}</td>
+          </tr>`).join('');
+
+        const recentRows = recent.map(o => `
+          <tr class="clickable-order-report" data-order-id="${o.order_id}" style="cursor:pointer">
+            <td><code>${o.order_id}</code></td>
+            <td><span class="chip ${o.status==='open'?'warn':o.status==='shipped'?'good':''}">${escapeHtml(o.status || '')}</span></td>
+            <td class="est-line">${escapeHtml(o.order_date_est || o.order_date || '')}</td>
+            <td>${o.item_count ?? 0}</td>
+            <td><b>${money(o.total_paid)}</b></td>
+            <td class="muted">${escapeHtml(o.seller_names || '')}</td>
+            <td class="muted"><code>${escapeHtml(o.source || '')}</code></td>
+          </tr>`).join('');
+
+        $('content').innerHTML = `
+          <div class="group-head" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+            <strong>Order reports</strong>
+            <button type="button" id="refreshOrderReportsBtn">Refresh</button>
+            <button type="button" class="good" id="enrichFromReportsBtn">Enrich missing pictures (SGW)</button>
+            <span class="muted">From local SQLite purchase orders (Sync / Import)</span>
+          </div>
+          <p class="muted" id="enrichReportsStatus" style="margin:0 0 8px"></p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px">
+            ${card('Orders', String(s.order_count ?? 0), `${s.line_count ?? 0} line items`)}
+            ${card('Total paid', money(s.total_paid), `avg ${money(s.avg_order)} / order`)}
+            ${card('Item subtotal', money(s.subtotal), `qty ${s.item_qty ?? 0}`)}
+            ${card('Shipping', money(s.shipping_total), `handling ${money(s.handling_total)}`)}
+            ${card('Tax', money(s.tax_total), `pickup-only lines ${s.pickup_only_lines ?? 0}`)}
+          </div>
+          ${tableBlock(
+            'By status',
+            '<th>Status</th><th>Orders</th><th>Items</th><th>Subtotal</th><th>Ship</th><th>Hand</th><th>Total paid</th>',
+            statusRows,
+            'No orders yet.'
+          )}
+          ${tableBlock(
+            'By month',
+            '<th>Month</th><th>Orders</th><th>Items</th><th>Subtotal</th><th>Total paid</th>',
+            monthRows,
+            'No dated orders.'
+          )}
+          ${tableBlock(
+            'Top sellers (by line total)',
+            '<th>Seller</th><th>Lines</th><th>Qty</th><th>Item $</th><th>Ship</th><th>Hand</th><th>Total</th>',
+            sellerRows,
+            'No order items.'
+          )}
+          ${tableBlock(
+            'By import source',
+            '<th>Source</th><th>Orders</th><th>Total paid</th>',
+            sourceRows,
+            'No orders.'
+          )}
+          ${tableBlock(
+            'Highest line items',
+            '<th>Order #</th><th>Item</th><th>Title</th><th>Seller</th><th>Qty</th><th>Price</th><th>Line total</th><th>Date</th>',
+            topRows,
+            'No order items.'
+          )}
+          ${tableBlock(
+            'Recent orders',
+            '<th>Order #</th><th>Status</th><th>Date</th><th>Items</th><th>Total</th><th>Sellers</th><th>Source</th>',
+            recentRows,
+            'No orders.'
+          )}
+        `;
+
+        $('resultInfo').textContent =
+          `${s.order_count ?? 0} orders · ${money(s.total_paid)} total paid`;
+
+        $('refreshOrderReportsBtn')?.addEventListener('click', () => loadOrderReports());
+        $('enrichFromReportsBtn')?.addEventListener('click', async () => {
+          const btn = $('enrichFromReportsBtn');
+          const st = $('enrichReportsStatus');
+          if (btn) btn.disabled = true;
+          if (st) st.textContent = 'Enriching up to 25 items from ShopGoodwill (paced ~1.5s/request)…';
+          try {
+            const r = await api('/api/orders/enrich-sgw', {
+              method: 'POST',
+              body: JSON.stringify({ limit: 25, delay_sec: 0, missing_image_only: true }),
+            });
+            const msg = r.message || `Enriched ${r.enriched || 0}`;
+            if (st) st.textContent = msg;
+            toast(msg, r.errors ? 'warn' : 'ok');
+            await loadOrderReports();
+          } catch (e) {
+            if (st) st.textContent = e.message;
+            toast(e.message, 'err');
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+
+        const goOrderItems = (oid) => {
+          state.selectedOrderId = Number(oid);
+          setView('order-items');
+        };
+        document.querySelectorAll('.goto-order-report, .clickable-order-report').forEach(el => {
+          el.addEventListener('click', () => goOrderItems(el.dataset.orderId));
+        });
+      } catch (e) {
+        $('content').innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function renderSettings() {
+      $('resultInfo').textContent = 'Settings';
+      $('content').innerHTML = `
+        <div class="sniper-box" style="max-width:720px">
+          <h3 style="margin:0 0 10px;color:var(--text)">Credentials</h3>
+          <pre style="background:rgba(0,0,0,.3);padding:12px;border-radius:8px;overflow:auto;font-size:.78rem">SHOPGOODWILL_USERNAME=
+SHOPGOODWILL_PASSWORD=
+SHOPGOODWILL_ZIP=
+SHOPGOODWILL_PORT=5056</pre>
+          <hr class="sep" />
+          <h3 style="margin:0 0 8px;color:var(--text)">Pricing rules</h3>
+          <ul class="hint" style="margin:0;padding-left:18px;line-height:1.55">
+            <li><b>Max total</b> includes auction bid + shipping + handling</li>
+            <li>Stored bid on SGW = max_total − ship − handling</li>
+            <li>Seller name containing <b>Goodwill of North Georgia</b> → shipping always $0</li>
+            <li><b>Pickup-only</b> items are hidden unless the seller is Goodwill of North Georgia</li>
+            <li>Ship estimates use <code>SHOPGOODWILL_ZIP</code> when listed ship is missing</li>
+            <li>Items + orders saved in SQLite (<code>data/shopgoodwill.sqlite</code>)</li>
+          </ul>
+          <div class="btn-row">
+            <button class="primary" id="testAuthBtn">Refresh open favorites</button>
+            <button id="refreshCatsBtn">Refresh categories</button>
+          </div>
+        </div>`;
+      $('testAuthBtn')?.addEventListener('click', async () => {
+        await loadHealth();
+        setView('bidding');
+      });
+      $('refreshCatsBtn')?.addEventListener('click', async () => {
+        try {
+          const data = await api('/api/categories?refresh=1');
+          fillCategories(data.categories || []);
+          toast(`Loaded ${state.categories.length} top categories`);
+        } catch (e) { toast(e.message, 'err'); }
+      });
+    }
+
+    async function loadView(opts = {}) {
+      const soft = !!opts.soft;
+      state._softRefresh = soft;
+      const viewAtStart = state.view;
+      updateBrowseControls();
+      updateDeleteTabBtn();
+      syncTabActive();
+      try {
+        if (state.view === 'bidding') {
+          // Always open favorites + max-bid items — ignore sidebar "Favorites list"
+          if ($('favType')) $('favType').value = 'open';
+          await loadBidding('open');
+        } else if (state.view === 'cached-open') {
+          await loadCached('open');
+        } else if (state.view === 'cached-closed') {
+          await loadCached('closed');
+        } else if (state.view === 'dont-care') {
+          await loadDontCare();
+        } else if (state.view === 'closed') {
+          if ($('favType')) $('favType').value = 'close';
+          await loadBidding('close');
+        } else if (state.view === 'browse') {
+          // Auto-refresh must not restart a long browse job
+          if (soft) return;
+          await loadBrowse();
+        } else if (state.view === 'search') {
+          if (soft) return;
+          await loadSearch();
+        } else if (state.view === 'saved-queries') {
+          if (soft) return;
+          await loadSavedQueries();
+        } else if (state.view === 'orders') {
+          if (soft) return;
+          await loadOrders();
+        } else if (state.view === 'order-items') {
+          if (soft) return;
+          await loadOrderItems();
+        } else if (state.view === 'order-reports') {
+          if (soft) return;
+          await loadOrderReports();
+        } else {
+          renderSettings();
+        }
+      } finally {
+        state._softRefresh = false;
+        // Never leave the tab highlight out of sync after a load
+        if (state.view === viewAtStart) syncTabActive();
+      }
+    }
+
+    function defaultSavedQueryTemplate() {
+      return {
+        isSize: false,
+        isWeddingCatagory: "false",
+        isMultipleCategoryIds: false,
+        isFromHeaderMenuTab: false,
+        layout: "",
+        isFromHomePage: false,
+        searchText: "",
+        selectedGroup: "",
+        selectedCategoryIds: "13",
+        selectedSellerIds: "0",
+        lowPrice: "0",
+        highPrice: "999999",
+        searchBuyNowOnly: "",
+        searchPickupOnly: "false",
+        searchNoPickupOnly: "true",
+        searchOneCentShippingOnly: "false",
+        searchDescriptions: "false",
+        searchClosedAuctions: "false",
+        closedAuctionEndingDate: "1/1/1",
+        closedAuctionDaysBack: "7",
+        searchCanadaShipping: "false",
+        searchInternationalShippingOnly: "false",
+        sortColumn: "1",
+        page: "1",
+        pageSize: "40",
+        sortDescending: "false",
+        savedSearchId: 0,
+        useBuyerPrefs: "true",
+        searchUSOnlyShipping: "true",
+        categoryLevelNo: "1",
+        partNumber: "",
+        catIds: "13",
+        categoryLevel: "1",
+        categoryId: "13",
+      };
+    }
+
+    async function loadSavedQueries() {
+      $('resultInfo').textContent = 'Saved queries (local + ShopGoodwill API)…';
+      $('content').innerHTML = `<div class="empty">Loading saved queries…</div>`;
+      try {
+        const data = await api('/api/saved-queries?include_api=1');
+        const queries = data.queries || [];
+        const configPath = data.config_path || 'shopgoodwill-scripts-main/config.json';
+        const localN = data.local_count ?? queries.filter(q => q.source !== 'api').length;
+        const apiN = data.api_count ?? queries.filter(q => q.source === 'api').length;
+
+        const morningDays = data.morning_checklist?.days ?? 7;
+        const morningN = queries.filter(q => q.morning).length;
+
+        const rows = queries.map(q => {
+          const isApi = q.source === 'api';
+          const display = q.label || q.name;
+          const actions = isApi
+            ? `<button type="button" class="primary sq-run" data-name="${escapeHtml(q.name)}">Run</button>
+               <button type="button" class="sq-view" data-name="${escapeHtml(q.name)}">View</button>
+               <button type="button" class="good sq-import" data-name="${escapeHtml(q.name)}"
+                 data-label="${escapeHtml(display)}">Save local</button>`
+            : `<button type="button" class="primary sq-run" data-name="${escapeHtml(q.name)}">Run</button>
+               <button type="button" class="sq-edit" data-name="${escapeHtml(q.name)}">Edit</button>
+               <button type="button" class="danger sq-del" data-name="${escapeHtml(q.name)}">Remove</button>`;
+          return `
+          <tr data-name="${escapeHtml(q.name)}">
+            <td onclick="event.stopPropagation()" style="text-align:center;width:44px">
+              <input type="checkbox" class="sq-morning-chk" data-name="${escapeHtml(q.name)}"
+                ${q.morning ? 'checked' : ''}
+                title="Include in morning runner" />
+            </td>
+            <td>
+              <div style="font-weight:600">${escapeHtml(display)}</div>
+              <div class="muted" style="font-size:.72rem"><code>${escapeHtml(q.name)}</code></div>
+            </td>
+            <td><span class="chip ${isApi ? 'warn' : 'good'}">${isApi ? 'API' : 'Local'}</span></td>
+            <td>${escapeHtml(q.searchText || '—')}</td>
+            <td class="muted" title="${escapeHtml(String(q.selectedCategoryIds || ''))}">${escapeHtml(String(q.category_label || q.selectedCategoryIds || 'All'))}</td>
+            <td class="muted" title="${escapeHtml(String(q.selectedSellerIds || ''))}">${escapeHtml(String(q.seller_label || 'non-GA'))}</td>
+            <td class="muted">${escapeHtml(String(q.lowPrice ?? '0'))}–${escapeHtml(String(q.highPrice ?? '…'))}</td>
+            <td onclick="event.stopPropagation()">
+              <div class="btn-row" style="margin:0;gap:6px;flex-wrap:wrap">${actions}</div>
+            </td>
+          </tr>`;
+        }).join('');
+
+        $('content').innerHTML = `
+          <div class="sniper-box" style="margin-bottom:14px">
+            <h3 style="margin:0 0 8px;color:var(--text)">Saved queries</h3>
+            <p class="hint" style="margin:0 0 8px">
+              <b>Local</b> queries live in <code>saved_queries</code> inside
+              <code>${escapeHtml(configPath)}</code>.
+              <b>API</b> queries come from your ShopGoodwill account.
+              Check the <b>Morning</b> box for queries to run via
+              <code>morning_saved_queries.bat</code> (new items + pictures for later review).
+            </p>
+            <div class="btn-row" style="align-items:center">
+              <button type="button" class="good" id="sqAddBtn">Add local query</button>
+              <button type="button" id="sqRefreshBtn">Refresh list</button>
+              <button type="button" id="sqMorningAllBtn">Check all</button>
+              <button type="button" id="sqMorningNoneBtn">Check none</button>
+              <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:.85rem">
+                Morning days
+                <input type="number" id="sqMorningDays" min="1" max="90" value="${morningDays}"
+                  style="width:64px;padding:6px 8px" title="Only auctions ending within N days" />
+              </label>
+              <button type="button" class="primary" id="sqMorningSaveBtn">Save morning checklist</button>
+            </div>
+            ${data.api_error
+              ? `<p class="hint" style="margin-top:8px;color:var(--warn)">API saved searches unavailable: ${escapeHtml(data.api_error)}</p>`
+              : ''}
+            <p class="muted" id="sqStatus" style="margin-top:8px">
+              Morning runner: <b>${morningN}</b> checked · default <b>${morningDays}</b> day(s) ·
+              file <code>data/morning_query_checklist.json</code>
+            </p>
+          </div>
+          ${!queries.length
+            ? `<div class="empty">No saved queries yet. Add a local query, or save searches on ShopGoodwill.com.</div>`
+            : `<div style="overflow:auto">
+                <table class="data">
+                  <thead><tr>
+                    <th title="Include in morning runner">Morning</th>
+                    <th>Name</th><th>Source</th><th>Search text</th><th>Category</th><th>Seller</th><th>Price</th><th></th>
+                  </tr></thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>`}
+          <div id="sqEditor" class="sniper-box" style="margin-top:14px;display:none">
+            <h3 style="margin:0 0 8px;color:var(--text)" id="sqEditorTitle">Edit query</h3>
+            <label style="display:block;margin-bottom:8px">Name
+              <input id="sqName" type="text" style="width:100%;margin-top:4px"
+                placeholder="e.g. Keyboard" />
+            </label>
+            <label style="display:block;margin-bottom:8px">Query JSON
+              <textarea id="sqJson" rows="18"
+                style="width:100%;font-family:ui-monospace,monospace;font-size:.78rem;margin-top:4px"></textarea>
+            </label>
+            <div class="btn-row">
+              <button type="button" class="primary" id="sqSaveBtn">Save to config.json</button>
+              <button type="button" id="sqCancelEditBtn">Cancel</button>
+            </div>
+            <p class="muted" id="sqEditStatus" style="margin-top:8px"></p>
+          </div>
+          <div id="sqRunProgressHost" style="margin-top:12px"></div>
+        `;
+
+        $('resultInfo').textContent =
+          `${data.count || 0} total · ${localN} local · ${apiN} API · ${morningN} morning`;
+
+        const collectMorningEnabled = () =>
+          Array.from(document.querySelectorAll('.sq-morning-chk:checked'))
+            .map(el => el.dataset.name)
+            .filter(Boolean);
+
+        const saveMorningChecklist = async (silent = false) => {
+          const enabled = collectMorningEnabled();
+          let days = parseInt($('sqMorningDays')?.value || '7', 10);
+          if (!Number.isFinite(days) || days < 1) days = 7;
+          if (days > 90) days = 90;
+          try {
+            const r = await api('/api/saved-queries/morning-checklist', {
+              method: 'POST',
+              body: JSON.stringify({ enabled, days }),
+            });
+            if ($('sqStatus')) {
+              $('sqStatus').innerHTML =
+                `Morning runner: <b>${enabled.length}</b> checked · default <b>${days}</b> day(s) · ` +
+                `file <code>data/morning_query_checklist.json</code>`;
+            }
+            $('resultInfo').textContent =
+              `${data.count || 0} total · ${localN} local · ${apiN} API · ${enabled.length} morning`;
+            if (!silent) toast(r.message || `Saved ${enabled.length} for morning`);
+          } catch (e) {
+            toast(e.message, 'err');
+          }
+        };
+
+        // Auto-save when a checkbox toggles (debounced lightly via silent save)
+        document.querySelectorAll('.sq-morning-chk').forEach(chk => {
+          chk.addEventListener('change', () => saveMorningChecklist(true));
+        });
+        $('sqMorningAllBtn')?.addEventListener('click', () => {
+          document.querySelectorAll('.sq-morning-chk').forEach(c => { c.checked = true; });
+          saveMorningChecklist(true);
+        });
+        $('sqMorningNoneBtn')?.addEventListener('click', () => {
+          document.querySelectorAll('.sq-morning-chk').forEach(c => { c.checked = false; });
+          saveMorningChecklist(true);
+        });
+        $('sqMorningSaveBtn')?.addEventListener('click', () => saveMorningChecklist(false));
+        $('sqMorningDays')?.addEventListener('change', () => saveMorningChecklist(true));
+
+        const openEditor = async (name, isNew, { readOnly = false } = {}) => {
+          $('sqEditor').style.display = '';
+          $('sqEditorTitle').textContent = isNew
+            ? 'Add local query'
+            : (readOnly ? `View query: ${name}` : `Edit query: ${name}`);
+          $('sqName').value = name || '';
+          $('sqName').readOnly = !isNew || readOnly;
+          if (isNew) {
+            $('sqJson').value = JSON.stringify(defaultSavedQueryTemplate(), null, 2);
+            $('sqJson').readOnly = false;
+            $('sqSaveBtn').style.display = '';
+          } else {
+            const full = await api(`/api/saved-queries/${encodeURIComponent(name)}`);
+            $('sqJson').value = JSON.stringify(full.query || {}, null, 2);
+            $('sqJson').readOnly = !!readOnly;
+            $('sqSaveBtn').style.display = readOnly ? 'none' : '';
+          }
+          $('sqEditStatus').textContent = readOnly
+            ? 'API query (read-only). Use “Save local” to copy into config.json.'
+            : '';
+          $('sqEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+
+        $('sqAddBtn')?.addEventListener('click', () => openEditor('', true));
+        $('sqRefreshBtn')?.addEventListener('click', () => loadSavedQueries());
+        $('sqCancelEditBtn')?.addEventListener('click', () => {
+          $('sqEditor').style.display = 'none';
+        });
+        $('sqSaveBtn')?.addEventListener('click', async () => {
+          const name = ($('sqName')?.value || '').trim();
+          const text = $('sqJson')?.value || '';
+          if (!name) return toast('Name required', 'warn');
+          if (name.toLowerCase().startsWith('api:')) {
+            return toast('Use a local name (not api:…)', 'warn');
+          }
+          try {
+            JSON.parse(text);
+          } catch (e) {
+            $('sqEditStatus').textContent = `Invalid JSON: ${e.message}`;
+            return toast('Invalid JSON', 'err');
+          }
+          try {
+            $('sqEditStatus').textContent = 'Saving…';
+            const r = await api('/api/saved-queries', {
+              method: 'POST',
+              body: JSON.stringify({ name, query_text: text }),
+            });
+            toast(r.message || `Saved ${name}`, 'ok');
+            await loadSavedQueries();
+          } catch (e) {
+            $('sqEditStatus').textContent = e.message;
+            toast(e.message, 'err');
+          }
+        });
+
+        document.querySelectorAll('.sq-edit').forEach(btn => {
+          btn.addEventListener('click', () => openEditor(btn.dataset.name, false));
+        });
+        document.querySelectorAll('.sq-view').forEach(btn => {
+          btn.addEventListener('click', () => openEditor(btn.dataset.name, false, { readOnly: true }));
+        });
+        document.querySelectorAll('.sq-import').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const name = btn.dataset.name;
+            const suggested = (btn.dataset.label || name || '').replace(/^api:\d+:?/, '').trim() || name;
+            const localName = prompt('Save API query to local config as:', suggested);
+            if (!localName) return;
+            try {
+              const r = await api(`/api/saved-queries/${encodeURIComponent(name)}/import-local`, {
+                method: 'POST',
+                body: JSON.stringify({ local_name: localName.trim() }),
+              });
+              toast(r.message || `Imported as ${localName}`, 'ok');
+              await loadSavedQueries();
+            } catch (e) {
+              toast(e.message, 'err');
+            }
+          });
+        });
+        document.querySelectorAll('.sq-del').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const name = btn.dataset.name;
+            if (!confirm(`Remove saved query “${name}” from config.json?`)) return;
+            try {
+              const r = await api(`/api/saved-queries/${encodeURIComponent(name)}`, {
+                method: 'DELETE',
+              });
+              toast(r.message || `Removed ${name}`, 'ok');
+              await loadSavedQueries();
+            } catch (e) {
+              toast(e.message, 'err');
+            }
+          });
+        });
+        document.querySelectorAll('.sq-run').forEach(btn => {
+          btn.addEventListener('click', () => runSavedQuery(btn.dataset.name));
+        });
+      } catch (e) {
+        $('content').innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`;
+        toast(e.message, 'err');
+      }
+    }
+
+    async function runSavedQuery(name) {
+      if (!name) return;
+
+      // Ask how many days (items ending within that window). Newest listings first.
+      let daysDefault = '7';
+      try { daysDefault = localStorage.getItem('sgw_sq_days') || '7'; } catch (_) {}
+      const ans = prompt(
+        'How many days?\n\n' +
+        'Only auctions ending within this many days are included.\n' +
+        'Results are sorted newest-listed first.',
+        daysDefault
+      );
+      if (ans === null) return; // cancelled
+      let days = parseInt(String(ans).trim(), 10);
+      if (!Number.isFinite(days) || days < 1) days = 7;
+      if (days > 90) days = 90;
+      try { localStorage.setItem('sgw_sq_days', String(days)); } catch (_) {}
+
+      state.searchPollToken = (state.searchPollToken || 0) + 1;
+      const pollToken = state.searchPollToken;
+      state.searchJobId = null;
+      // Stay on Saved queries tab — do not bounce to Bidding
+      if (state.view !== 'saved-queries') {
+        state.view = 'saved-queries';
+        try { localStorage.setItem('sgw_view', 'saved-queries'); } catch (_) {}
+        syncTabActive();
+      }
+
+      const host = $('sqRunProgressHost') || $('content');
+      if ($('sqStatus')) {
+        $('sqStatus').textContent =
+          `Starting “${name}” · next ${days} day(s) · newest listed first…`;
+      }
+      if (host) {
+        host.innerHTML = `<div id="searchProgressHost"></div>
+          <div class="empty">Running “${escapeHtml(name)}” · ending within ${days} day(s) · recent first…</div>`;
+      }
+      renderSearchProgress({
+        phase: 'listing',
+        message: `get_query_results for “${name}” (≤${days}d, newest first)…`,
+        total: 0, done: 0, finished: false, percent: 5,
+      });
+
+      try {
+        let job = await api(`/api/saved-queries/${encodeURIComponent(name)}/run`, {
+          method: 'POST',
+          body: JSON.stringify({
+            days,
+            recent_first: true,
+          }),
+        });
+        state.searchJobId = job.job_id;
+        state.items = job.items || [];
+        if (state.items.length) {
+          // Switch display to show results while still on queries tab area
+          renderBidding({ progressMode: true, keepResultInfo: true });
+          // Keep progress host
+          if ($('content') && !$('searchProgressHost')) {
+            const wrap = document.createElement('div');
+            wrap.id = 'searchProgressHost';
+            $('content').prepend(wrap);
+          }
+        }
+        renderSearchProgress(job);
+        $('resultInfo').textContent = job.message || `Running ${name}…`;
+
+        while (!job.finished && pollToken === state.searchPollToken) {
+          await sleepMs(900);
+          if (pollToken !== state.searchPollToken) return;
+          job = await api(`/api/search/jobs/${state.searchJobId}`);
+          state.items = job.items || [];
+          renderBidding({ progressMode: true, keepResultInfo: true });
+          if ($('content') && !$('searchProgressHost')) {
+            const wrap = document.createElement('div');
+            wrap.id = 'searchProgressHost';
+            $('content').prepend(wrap);
+          }
+          renderSearchProgress(job);
+          $('resultInfo').textContent =
+            (job.query_name ? `Query “${job.query_name}” · ` : '') +
+            (job.message || 'Working…') +
+            (job.total ? ` · ${job.done || 0}/${job.total}` : '');
+        }
+
+        if (pollToken !== state.searchPollToken) return;
+        state.items = job.items || [];
+        renderBidding({ progressMode: true, keepResultInfo: true });
+        renderSearchProgress({ ...job, finished: true });
+        $('resultInfo').textContent =
+          `Query “${name}”: ${state.items.length} item(s) · ≤${days}d · newest first` +
+          (job.status === 'cancelled' ? ' · cancelled' : ' · cached');
+        if (job.status === 'error') toast(job.error || job.message || 'Failed', 'err');
+        else if (job.status === 'cancelled') toast(job.message || 'Cancelled', 'warn');
+        else toast(job.message || `Finished ${name} (${state.items.length} within ${days}d)`, 'ok');
+      } catch (e) {
+        if (pollToken !== state.searchPollToken) return;
+        toast(e.message, 'err');
+        if ($('sqStatus')) $('sqStatus').textContent = e.message;
+      }
+    }
+
+    // Shared poll loop for progressive jobs (browse / search / saved queries)
+    // — renderSearchProgress already used by loadSearch + runSavedQuery.
+
+    function setFiltersOpen(open) {
+      $('filtersPanel')?.classList.toggle('open', open);
+      $('filtersBackdrop')?.classList.toggle('open', open);
+      if ($('filtersToggle')) $('filtersToggle').textContent = open ? 'Close' : 'Menu';
+    }
+
+    // Events
+    document.querySelectorAll('.tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.view;
+        if (!next) return;
+        // Cancel progressive jobs when leaving search/browse
+        if (next !== state.view) {
+          state.searchPollToken = (state.searchPollToken || 0) + 1;
+          state.searchJobId = null;
+        }
+        setView(next);
+        setFiltersOpen(false);
+      });
+    });
+    $('layoutToggle')?.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.layout = btn.dataset.layout === 'list' ? 'list' : 'cards';
+        try { localStorage.setItem('sgw_layout', state.layout); } catch {}
+        $('layoutToggle').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+        if (state.view !== 'settings') renderBidding();
+      });
+    });
+    // init layout toggle active
+    $('layoutToggle')?.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.layout === state.layout);
+    });
+
+    $('applyBtn')?.addEventListener('click', () => { loadView(); setFiltersOpen(false); });
+    $('resetBtn')?.addEventListener('click', () => {
+      if ($('q')) $('q').value = '';
+      if ($('onlyWithMax')) $('onlyWithMax').checked = false;
+      if ($('onlyEndingSoon')) $('onlyEndingSoon').checked = false;
+      if ($('onlyNorthGeorgia')) $('onlyNorthGeorgia').checked = false;
+      if ($('excludeNorthGeorgia')) $('excludeNorthGeorgia').checked = false;
+      if ($('categorySelect')) $('categorySelect').value = '';
+      if ($('subcategorySelect')) {
+        $('subcategorySelect').value = '';
+        fillSubcategories();
+      }
+      if ($('lowPrice')) $('lowPrice').value = '';
+      if ($('highPrice')) $('highPrice').value = '';
+      loadView();
+    });
+    $('refreshBtn')?.addEventListener('click', () => loadView());
+    $('deleteTabItemsBtn')?.addEventListener('click', async () => {
+      const view = state.view;
+      if (view !== 'cached-closed' && view !== 'dont-care') return;
+      const scope = view === 'dont-care' ? 'dont_care' : 'closed';
+      const label = view === 'dont-care' ? "don't-care" : 'closed';
+      const n = (state.items || []).filter(it => it.max_bid == null && it.max_total == null).length;
+      if (!confirm(
+        `Delete ${label} item info from local cache?\n` +
+        `Currently showing ~${n} unbidded item(s) on this tab.\n\n` +
+        `Removes SQLite rows + picture folders.\n` +
+        `Bidded items (max bid/total) and won purchases are never deleted.`
+      )) return;
+      const btn = $('deleteTabItemsBtn');
+      if (btn) btn.disabled = true;
+      try {
+        // Prefer deleting the items currently listed (respects filters),
+        // still server-side skips any bidded/won.
+        const ids = (state.items || [])
+          .map(it => it.item_id)
+          .filter(Boolean)
+          .map(Number);
+        const body = ids.length
+          ? { item_ids: ids, keep_bidded: true, keep_won: true }
+          : { scope, keep_bidded: true, keep_won: true };
+        const r = await api('/api/items/delete', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        });
+        toast(r.message || `Deleted ${r.deleted_items || 0}`);
+        await loadView();
+        await loadHealth();
+      } catch (e) {
+        toast(e.message, 'err');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+    $('favType')?.addEventListener('change', () => {
+      if (state.view === 'closed') loadBidding($('favType').value);
+      // Bidding tab ignores this control (always favorites + max bid)
+    });
+    // Seller filters are mutually exclusive
+    $('onlyNorthGeorgia')?.addEventListener('change', () => {
+      if ($('onlyNorthGeorgia')?.checked && $('excludeNorthGeorgia')) {
+        $('excludeNorthGeorgia').checked = false;
+      }
+    });
+    $('excludeNorthGeorgia')?.addEventListener('change', () => {
+      if ($('excludeNorthGeorgia')?.checked && $('onlyNorthGeorgia')) {
+        $('onlyNorthGeorgia').checked = false;
+      }
+    });
+    ['q','onlyWithMax','onlyEndingSoon','onlyNorthGeorgia','excludeNorthGeorgia'].forEach(id => {
+      $(id)?.addEventListener('change', () => {
+        // Text/seller/max filters are client-side on list tabs (including cache)
+        if (state.view === 'cached-open' || state.view === 'cached-closed'
+            || state.view === 'bidding' || state.view === 'closed'
+            || state.view === 'dont-care') {
+          renderBidding();
+          return;
+        }
+        if (state.view !== 'settings' && state.view !== 'orders' && state.view !== 'order-items' && state.view !== 'order-reports') {
+          renderBidding();
+        }
+      });
+      $(id)?.addEventListener('input', () => {
+        if (id === 'q' && (state.view === 'cached-open' || state.view === 'cached-closed'
+            || state.view === 'bidding' || state.view === 'closed' || state.view === 'dont-care')) {
+          renderBidding();
+        }
+        if (id === 'q' && state.view !== 'search' && state.view !== 'settings' && state.view !== 'orders'
+            && state.view !== 'cached-open' && state.view !== 'cached-closed') {
+          renderBidding();
+        }
+      });
+    });
+    $('q')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); loadView(); }
+    });
+
+    const applyCategoryFilterLocally = () => {
+      // Browse/Search need Apply to hit the API; other list views filter client-side
+      if (state.view === 'browse' || state.view === 'search') return;
+      if (state.view !== 'settings' && state.view !== 'orders'
+          && state.view !== 'order-items' && state.view !== 'order-reports'
+          && state.view !== 'saved-queries') {
+        renderBidding();
+      }
+    };
+    $('categorySelect')?.addEventListener('change', () => {
+      fillSubcategories();
+      applyCategoryFilterLocally();
+    });
+    $('subcategorySelect')?.addEventListener('change', () => {
+      applyCategoryFilterLocally();
+    });
+    $('quickScheduleBtn')?.addEventListener('click', async () => {
+      const item_id = parseInt($('quickItemId')?.value, 10);
+      const max_total = parseFloat($('quickMaxTotal')?.value);
+      if (!item_id || !max_total) return toast('Item ID and max total required', 'warn');
+      try {
+        const r = await api('/api/bidding/schedule', {
+          method: 'POST',
+          body: JSON.stringify({ item_id, max_total }),
+        });
+        toast(r.message || `Scheduled #${item_id}`);
+        $('quickItemId').value = '';
+        $('quickMaxTotal').value = '';
+        if (state.view === 'bidding') await loadBidding('open');
+      } catch (e) { toast(e.message, 'err'); }
+    });
+
+    $('filtersToggle')?.addEventListener('click', () => {
+      setFiltersOpen(!$('filtersPanel')?.classList.contains('open'));
+    });
+    $('filtersClose')?.addEventListener('click', () => setFiltersOpen(false));
+    $('filtersBackdrop')?.addEventListener('click', () => setFiltersOpen(false));
+
+    function setupAutoRefresh() {
+      clearInterval(state.refreshTimer);
+      state.refreshTimer = null;
+      if (!$('autoRefresh')?.checked) return;
+      // Always schedule the ticker; it no-ops on views that should not auto-reload
+      state.refreshTimer = setInterval(() => { autoRefreshTick(); }, 60000);
+    }
+
+    async function autoRefreshTick() {
+      if (!$('autoRefresh')?.checked) return;
+      if (state.autoRefreshBusy || state.importRunning) return;
+      if (state.searchJobId) return; // don't interrupt progressive jobs
+      const view = state.view;
+      if (!AUTO_REFRESH_VIEWS.has(view)) return;
+
+      state.autoRefreshBusy = true;
+      const sc = contentScrollEl();
+      const scrollTop = sc ? sc.scrollTop : 0;
+      const tabsEl = document.querySelector('.tabs');
+      const tabsScroll = tabsEl ? tabsEl.scrollLeft : 0;
+      try {
+        // Soft: stay on same tab, keep list visible, don't force filters
+        await loadView({ soft: true });
+      } catch (_) {
+        /* ignore */
+      } finally {
+        state.autoRefreshBusy = false;
+      }
+      // Restore positions only if still on the same tab
+      if (state.view === view) {
+        syncTabActive();
+        if (sc) sc.scrollTop = scrollTop;
+        if (tabsEl) tabsEl.scrollLeft = tabsScroll;
+      }
+    }
+
+    function itemsWithinBidWindow(mins = 30) {
+      const limit = mins * 60;
+      return (state.items || []).filter(it => {
+        const secs = it.seconds_remaining;
+        return secs != null && secs > 0 && secs <= limit && !it.ended;
+      });
+    }
+
+    async function refreshEndingSoonLive() {
+      // Views where live current bid / end time matter
+      const liveViews = new Set(['bidding', 'cached-open', 'browse', 'search']);
+      const viewAtStart = state.view;
+      if (!liveViews.has(viewAtStart)) return;
+      if (state.endingSoonBusy) return;
+      if (state.searchJobId && viewAtStart === 'search') return; // don't fight progressive search
+
+      const soon = sortItemsSoonestFirst(itemsWithinBidWindow(30));
+      if (!soon.length) return;
+
+      // All ≤30m items, soonest first (server still caps)
+      const ids = soon.map(it => it.item_id).filter(Boolean);
+      if (!ids.length) return;
+
+      state.endingSoonBusy = true;
+      try {
+        const r = await api('/api/items/refresh-live', {
+          method: 'POST',
+          body: JSON.stringify({
+            item_ids: ids,
+            max: 40,
+            estimate_shipping: false, // keep the 5s poll fast — bid + end time only
+          }),
+        });
+        // Tab changed while request was in flight — do not overwrite UI
+        if (state.view !== viewAtStart) return;
+        const updated = r.items || [];
+        if (!updated.length) return;
+        if (state.view !== viewAtStart) return;
+        if (state.view === 'search' && state.searchJobId) return;
+        const { added, priceChanged } = mergeRefreshItems(updated);
+        if ((added || priceChanged) && $('resultInfo')) {
+          const prev = $('resultInfo').textContent || '';
+          const bits = [];
+          if (priceChanged) bits.push(`${priceChanged} price`);
+          if (added) bits.push(`${added} new`);
+          $('resultInfo').textContent =
+            `${prev.replace(/\s*·\s*live bid.*$/, '')} · live bid ${bits.join(', ')}`;
+        }
+      } catch (_) {
+        // ignore transient errors during live poll
+      } finally {
+        state.endingSoonBusy = false;
+      }
+    }
+
+    function setupEndingSoonRefresh() {
+      clearInterval(state.endingSoonTimer);
+      // Every 5s when any listed item is within 30 minutes of end
+      state.endingSoonTimer = setInterval(() => {
+        const soon = itemsWithinBidWindow(30);
+        if (soon.length) refreshEndingSoonLive();
+      }, 5000);
+    }
+
+    $('autoRefresh')?.addEventListener('change', setupAutoRefresh);
+
+    (async () => {
+      state.clockTimer = setInterval(tickClocks, 1000);
+      tickClocks();
+      // Restore last tab highlight before first load (don't jump to Bidding)
+      syncTabActive();
+      await loadHealth();
+      try {
+        const cats = await api('/api/categories');
+        fillCategories(cats.categories || []);
+      } catch (_) { /* categories load on Browse */ }
+      await loadView();
+      setupAutoRefresh();
+      setupEndingSoonRefresh();
+    })();
+  </script>
+</body>
+</html>

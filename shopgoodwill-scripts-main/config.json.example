@@ -1,0 +1,86 @@
+{
+    "logging": {
+        "version": 1,
+        "handlers": {
+            "gotifyHandler": {
+                "class": "gotify_handler.GotifyHandler",
+                "level": "INFO",
+                "app_token": "",
+                "server_url": "https://gotify.example.com",
+                "extras": {
+                    "client::display": {
+                        "contentType": "text/markdown"
+                    }
+                }
+            }
+        },
+        "loggers": {
+            "shopgoodwill_alert_on_new_query_results": {
+                "handlers": ["gotifyHandler"],
+                "level": "INFO"
+            },
+            "shopgoodwill_bid_sniper": {
+                "handlers": ["gotifyHandler"],
+                "level": "INFO"
+            }
+        }
+    },
+    "auth_info": {
+        "access_token": "",
+        "encrypted_username": "",
+        "encrypted_password": "",
+        "username": "",
+        "password": ""
+    },
+    "bid_sniper": {
+        "refresh_seconds": 300,
+        "bid_snipe_time_delta": "30 seconds",
+        "favorites_max_cache_seconds": 60,
+        "friend_list": [],
+        "alert_time_deltas": [
+            "1 hour",
+            "30 minutes",
+            "10 minutes",
+            "5 minutes",
+            "1 minute",
+            "30 seconds"
+        ],
+        "favorite_default_note": "{\"max_bid\": 0.99}"
+    },
+    "seen_listings_filename": "seen_listings.json",
+    "saved_queries": {
+        "tuscon_pick_up_only": {
+            "isSize": false,
+            "isWeddingCatagory": "false",
+            "isMultipleCategoryIds": false,
+            "isFromHeaderMenuTab": false,
+            "layout": "",
+            "searchText": "",
+            "selectedGroup": "",
+            "selectedCategoryIds": "",
+            "selectedSellerIds": "148",
+            "lowPrice": "0",
+            "highPrice": "999999",
+            "searchBuyNowOnly": "",
+            "searchPickupOnly": "true",
+            "searchNoPickupOnly": "false",
+            "searchOneCentShippingOnly": "false",
+            "searchDescriptions": "false",
+            "searchClosedAuctions": "false",
+            "closedAuctionEndingDate": "2/13/2022",
+            "closedAuctionDaysBack": "7",
+            "searchCanadaShipping": "false",
+            "searchInternationalShippingOnly": "false",
+            "sortColumn": "1",
+            "sortDescending": "false",
+            "savedSearchId": 0,
+            "useBuyerPrefs": "true",
+            "searchUSOnlyShipping": "false",
+            "categoryLevelNo": "1",
+            "categoryLevel": 1,
+            "categoryId": 0,
+            "partNumber": "",
+            "catIds": ""
+        }
+    }
+}
