@@ -270,6 +270,27 @@ def api_items_refresh_live():
         items = refresh_items_live(
             uniq, estimate_shipping=estimate_shipping, download_images=False
         )
+        # Re-check Don't care AFTER the (slow) live fetch: an item the user
+        # dismissed while this request was in flight must not be sent back,
+        # or the page would re-insert it.
+        try:
+            from db import ensure_schema
+
+            conn = ensure_schema()
+            ignored = {
+                int(r["item_id"])
+                for r in conn.execute(
+                    "SELECT item_id FROM items WHERE COALESCE(dont_care,0)=1"
+                ).fetchall()
+            }
+            conn.close()
+        except Exception:
+            ignored = set()
+        if ignored:
+            items = [
+                it for it in items
+                if int(it.get("item_id") or 0) not in ignored
+            ]
         return jsonify(
             {
                 "ok": True,

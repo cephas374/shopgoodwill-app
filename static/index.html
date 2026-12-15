@@ -750,6 +750,8 @@
       biddingEnrichToken: 0,
       endingSoonTimer: null,
       endingSoonBusy: false,
+      // item ids marked Don't care in this page; late responses must not bring them back
+      dontCareHidden: new Set(),
       clockTimer: null,
       refreshTimer: null,
       countdownTimer: null,
@@ -997,7 +999,7 @@
     }
 
     function filteredItems() {
-      let items = state.items || [];
+      let items = dropDontCareHidden(state.items || []);
       const q = ($('q')?.value || '').trim().toLowerCase();
       if (q) {
         items = items.filter(it => {
@@ -1808,6 +1810,8 @@
           const id = btn.dataset.id;
           if (!confirm(`Move item #${id} to Don't care?\nIt will leave Open/Closed items.`)) return;
           btn.disabled = true;
+          if (!state.dontCareHidden) state.dontCareHidden = new Set();
+          state.dontCareHidden.add(String(id));
           try {
             const r = await api(`/api/items/${id}/dont-care`, {
               method: 'POST',
@@ -1818,7 +1822,12 @@
             if (state.detailOpen && String(state.detailItemId) === String(id)) closeItemDetail();
             if (!state.items.length) await loadView();
             else renderBidding({ keepResultInfo: true });
-          } catch (e) { toast(e.message, 'err'); }
+          } catch (e) {
+            // Save failed: allow the item to show again
+            state.dontCareHidden.delete(String(id));
+            toast(e.message, 'err');
+            if (state.view !== 'dont-care') { try { await loadView({ soft: true }); } catch (_) {} }
+          }
           finally { btn.disabled = false; }
         });
       });
@@ -1831,6 +1840,7 @@
               method: 'POST',
               body: JSON.stringify({ dont_care: false }),
             });
+            if (state.dontCareHidden) state.dontCareHidden.delete(String(id));
             toast(r.message || `Restored #${id}`);
             state.items = (state.items || []).filter(x => String(x.item_id) !== String(id));
             if (state.detailOpen && String(state.detailItemId) === String(id)) closeItemDetail();
@@ -1977,6 +1987,22 @@
       wireItemActions(node);
     }
 
+    // Views where Don't care items must stay hidden (everywhere except the Don't care tab)
+    function dontCareAppliesHere() {
+      return state.view !== 'dont-care';
+    }
+
+    function isDontCareHidden(it) {
+      if (!dontCareAppliesHere()) return false;
+      if (!it) return false;
+      if (it.dont_care === true || it.dont_care === 1) return true;
+      return !!(state.dontCareHidden && state.dontCareHidden.has(String(it.item_id)));
+    }
+
+    function dropDontCareHidden(items) {
+      return (items || []).filter(it => !isDontCareHidden(it));
+    }
+
     function mergeRefreshItems(incoming) {
       const list = incoming || [];
       const byId = new Map((state.items || []).map(it => [Number(it.item_id), it]));
@@ -1985,6 +2011,8 @@
       for (const raw of list) {
         const id = Number(raw.item_id);
         if (!id) continue;
+        // Don't care: never re-add or update an item the user dismissed
+        if (isDontCareHidden(raw)) continue;
         const prev = byId.get(id);
         if (!prev) {
           byId.set(id, raw);
@@ -2009,7 +2037,7 @@
       }
       const origIds = (state.items || []).map(it => Number(it.item_id));
       const kept = origIds.map(id => byId.get(id)).filter(Boolean);
-      state.items = kept.concat(newOnes);
+      state.items = dropDontCareHidden(kept.concat(newOnes));
       const contentEmpty = !$('content')?.querySelector('.grid, table.data');
       if (contentEmpty && (state.items || []).length) {
         renderBidding({ keepResultInfo: true });
