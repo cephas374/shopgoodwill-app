@@ -4436,5 +4436,163 @@ SHOPGOODWILL_PORT=5056</pre>
       setupEndingSoonRefresh();
     })();
   </script>
+  <!-- Ctrl+D: toggle the HTML ids panel (developer aid for pointing at UI elements) -->
+  <script id="idDebugScript">
+    (function () {
+      const skip = new Set(['SCRIPT', 'STYLE']);
+      function slug(value) {
+        return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
+      }
+      function uniqueId(base) {
+        let id = base || 'el';
+        if (!document.getElementById(id)) return id;
+        let n = 2;
+        while (document.getElementById(id + '-' + n)) n += 1;
+        return id + '-' + n;
+      }
+      function idFor(el) {
+        if (el.id) return el.id;
+        const tag = el.tagName.toLowerCase();
+        const view = el.getAttribute('data-view');
+        if (view) return uniqueId('tab-' + slug(view));
+        const layout = el.getAttribute('data-layout');
+        if (layout) return uniqueId('layout-' + slug(layout));
+        const order = el.getAttribute('data-order');
+        if (order) return uniqueId(tag + '-order-' + order);
+        const dataId = el.getAttribute('data-id');
+        if (dataId) return uniqueId(tag + '-' + dataId);
+        const cat = el.getAttribute('data-cat');
+        if (cat) return uniqueId('cat-' + slug(cat));
+        const value = el.tagName === 'OPTION' ? el.getAttribute('value') : '';
+        if (value) {
+          const parent = el.parentElement && el.parentElement.id ? el.parentElement.id : 'option';
+          return uniqueId(parent + '-' + slug(value));
+        }
+        const cls = typeof el.className === 'string' ? slug(el.className.trim().split(/\s+/)[0]) : '';
+        const textNodes = [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
+        const onlyText = el.childElementCount === 0 && textNodes.length;
+        const text = onlyText ? slug(el.textContent) : '';
+        const parent = el.parentElement && el.parentElement.id ? el.parentElement.id : 'page';
+        const same = [...(el.parentElement ? el.parentElement.children : [])].filter(n => n.tagName === el.tagName);
+        const idx = same.indexOf(el) + 1;
+        let base = cls || (text ? tag + '-' + text : parent + '-' + tag);
+        if (same.length > 1) base += '-' + idx;
+        return uniqueId(base);
+      }
+      function stamp(root) {
+        if (!root || root.nodeType !== 1 || skip.has(root.tagName)) return;
+        if (!root.id && root !== document.documentElement && root !== document.head) {
+          const id = idFor(root);
+          if (id) root.id = id;
+        }
+        for (const el of root.querySelectorAll('*')) {
+          if (skip.has(el.tagName) || el.id) continue;
+          const id = idFor(el);
+          if (id) el.id = id;
+        }
+      }
+      const panel = document.createElement('aside');
+      panel.id = 'idDebugPanel';
+      panel.hidden = true;
+      panel.innerHTML = '<header id="idDebugHead"><strong id="idDebugTitle">HTML ids</strong><button type="button" id="idDebugClose">Close</button></header><p id="idDebugHelp">Ctrl+D toggles this. Click an element to copy its id.</p><input id="idDebugFilter" type="search" placeholder="filter ids" /><ul id="idDebugList"></ul>';
+      document.body.appendChild(panel);
+      const style = document.createElement('style');
+      style.id = 'idDebugStyle';
+      style.textContent = '#idDebugPanel{position:fixed;top:0;right:0;z-index:80;width:min(320px,92vw);height:100vh;overflow:auto;background:#0f172a;color:#e2e8f0;border-left:1px solid #334155;padding:10px;font:12px/1.4 ui-sans-serif,system-ui,sans-serif}#idDebugPanel header{display:flex;justify-content:space-between;align-items:center;gap:8px}#idDebugPanel button,#idDebugFilter{background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px}#idDebugFilter{width:100%;margin:8px 0;padding:6px}#idDebugList{list-style:none;margin:0;padding:0}#idDebugList button{display:block;width:100%;text-align:left;margin:0 0 4px;padding:4px 6px;cursor:pointer}#idDebugList .hint{color:#94a3b8}body.id-debug [id]{outline:1px dashed rgba(96,165,250,.55)}body.id-debug .id-hot{outline:2px solid #f59e0b !important;background:rgba(245,158,11,.12)}';
+      document.head.appendChild(style);
+      let hot = null;
+      function fillList() {
+        stamp(document.body);
+        const q = (document.getElementById('idDebugFilter').value || '').toLowerCase();
+        const list = document.getElementById('idDebugList');
+        list.innerHTML = '';
+        for (const el of document.querySelectorAll('[id]')) {
+          if (el.closest('#idDebugPanel') || skip.has(el.tagName)) continue;
+          const text = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 42);
+          if (q && !el.id.toLowerCase().includes(q) && !text.toLowerCase().includes(q)) continue;
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'idpick-' + el.id;
+          btn.innerHTML = '<code>' + el.id + '</code>' + (text ? ' <span class="hint">' + text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</span>' : '');
+          btn.addEventListener('click', () => copyId(el));
+          li.appendChild(btn);
+          list.appendChild(li);
+        }
+      }
+      function copyText(text) {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.left = '0';
+        area.style.top = '0';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, area.value.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        area.remove();
+        return ok;
+      }
+      function copyId(el) {
+        const token = el.id;
+        const copied = copyText(token);
+        const help = document.getElementById('idDebugHelp');
+        if (help) help.textContent = copied ? ('Copied ' + token) : ('Copy failed: ' + token);
+        const toast = document.getElementById('toast');
+        if (toast) {
+          toast.textContent = copied ? ('Copied ' + token) : ('Copy failed: ' + token);
+          toast.style.display = 'block';
+          toast.style.zIndex = '90';
+          toast.style.right = 'auto';
+          toast.style.left = '12px';
+          clearTimeout(copyId._t);
+          copyId._t = setTimeout(() => { toast.style.display = 'none'; }, 1600);
+        }
+        if (hot) hot.classList.remove('id-hot');
+        hot = el;
+        el.classList.add('id-hot');
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      function setOpen(open) {
+        document.body.classList.toggle('id-debug', open);
+        panel.hidden = !open;
+        if (open) fillList();
+      }
+      document.getElementById('idDebugClose').addEventListener('click', () => setOpen(false));
+      document.getElementById('idDebugFilter').addEventListener('input', fillList);
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'd' || e.key === 'D')) {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(panel.hidden);
+        }
+      }, true);
+      document.addEventListener('click', (e) => {
+        if (!document.body.classList.contains('id-debug')) return;
+        if (e.target.closest('#idDebugPanel')) return;
+        const el = e.target.closest('[id]');
+        if (!el) return;
+        e.preventDefault();
+        e.stopPropagation();
+        copyId(el);
+      }, true);
+      stamp(document.body);
+      new MutationObserver((records) => {
+        let outside = false;
+        for (const rec of records) {
+          for (const node of rec.addedNodes) {
+            if (node.nodeType !== 1) continue;
+            if (node.id === 'idDebugPanel' || (node.closest && node.closest('#idDebugPanel'))) continue;
+            stamp(node);
+            outside = true;
+          }
+        }
+        if (outside && !panel.hidden) fillList();
+      }).observe(document.body, { childList: true, subtree: true });
+    })();
+  </script>
 </body>
 </html>
